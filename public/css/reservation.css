@@ -1,0 +1,38 @@
+/* reservation.css : réservation (places), commande (récap + paiement), confirmation */
+.mise-page { display: grid; grid-template-columns: 1fr 420px; gap: 40px; padding-block: 48px 72px; align-items: start; }
+.colonne { display: flex; flex-direction: column; gap: 24px; }
+.bandeau .etapes { margin-top: 6px; }
+.seance-resume { display: flex; gap: 20px; }
+.seance-resume .mini-affiche { width: 80px; height: 112px; }
+.seance-resume h4 { font-size: 20px; }
+.seance-resume p { font-size: 14px; color: var(--gris); }
+.seance-resume a { color: var(--rouge); font-weight: 600; font-size: 13px; }
+.note-places { font-size: 13px; color: var(--gris); margin-bottom: 8px; }
+.tarif { display: flex; justify-content: space-between; align-items: center; padding: 16px 0; border-top: 1px solid var(--trait); }
+.tarif:first-of-type { border-top: 0; }
+.tarif strong { display: block; }
+.tarif small { color: var(--gris); font-size: 13px; }
+.tarif-droite { display: flex; align-items: center; gap: 24px; }
+.tarif-prix { font-weight: 700; }
+.compteur { display: flex; align-items: center; gap: 14px; }
+.compteur button { width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--trait); background: var(--blanc); font: 600 16px/1 var(--police-texte); cursor: pointer; }
+.compteur button.plus { background: var(--rouge); border-color: var(--rouge); color: var(--blanc); }
+.compteur output { min-width: 16px; text-align: center; font-weight: 600; }
+.option-paiement { display: flex; align-items: center; gap: 14px; padding: 16px 18px; margin-bottom: 12px; border: 1.5px solid var(--trait); border-radius: 12px; cursor: pointer; }
+.option-paiement input { width: 18px; height: 18px; accent-color: var(--rouge); }
+.option-paiement:has(input:checked) { border-color: var(--rouge); background: var(--rose); }
+.option-paiement strong { display: block; font-size: 14px; }
+.option-paiement small { color: var(--gris); font-size: 12px; }
+.formulaire-carte { display: flex; flex-direction: column; gap: 16px; margin-top: 8px; }
+.recap { position: sticky; top: 96px; padding: 28px; background: var(--creme); border-radius: 20px; }
+.recap h3 { font-size: 20px; margin-bottom: 16px; }
+.recap-ligne { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 14px; color: var(--gris); }
+.recap-ligne b { color: var(--encre); }
+.recap-total { display: flex; justify-content: space-between; align-items: center; margin: 14px 0 18px; padding-top: 16px; border-top: 1px solid var(--trait); }
+.recap-total strong { font: 400 36px/1 var(--police-titre); color: var(--rouge); }
+.recap .case { margin-bottom: 16px; font-size: 13px; }
+.recap-note { margin-top: 14px; font-size: 13px; color: var(--gris); }
+.recap-retour { display: inline-block; margin-top: 12px; color: var(--rouge); font-weight: 600; font-size: 14px; }
+.confirmation { display: flex; flex-direction: column; align-items: center; gap: 16px; max-width: 560px; margin: 64px auto; text-align: center; }
+.confirmation .ticket { width: 100%; padding: 24px; border: 1px solid var(--trait); border-left: 4px solid var(--rouge); border-radius: 16px; text-align: left; background: var(--creme); }
+.confirmation-actions { display: flex; gap: 12px; }

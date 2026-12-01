@@ -1,0 +1,3 @@
+/* catalogue.css : catalogue de films */
+.catalogue-filtres { display: flex; flex-direction: column; gap: 16px; }
+.catalogue-liste { padding-block: 48px 64px; }

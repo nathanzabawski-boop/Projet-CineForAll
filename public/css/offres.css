@@ -1,0 +1,5 @@
+/* offres.css : tarifs */
+.grille-offres { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; padding-block: 48px 72px; }
+.offre { display: flex; flex-direction: column; gap: 8px; }
+.offre strong { font-size: 20px; }
+.offre .prix { font: 400 44px/1 var(--police-titre); color: var(--rouge); margin-top: 8px; }

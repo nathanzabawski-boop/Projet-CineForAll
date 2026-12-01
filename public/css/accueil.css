@@ -1,0 +1,16 @@
+/* accueil.css : page d'accueil */
+.hero { background: linear-gradient(120deg, #3a0b0b 0%, #7a1515 55%, #991917 100%); color: var(--blanc); padding: 56px 0 64px; overflow: hidden; }
+.hero .conteneur { display: grid; grid-template-columns: 1.1fr .9fr; gap: 48px; align-items: center; }
+.hero-texte { display: flex; flex-direction: column; gap: 20px; align-items: flex-start; }
+.hero h1 { font-size: 60px; }
+.hero p { color: #f0d4d4; max-width: 48ch; }
+.recherche-seance { display: flex; align-items: flex-end; gap: 8px; padding: 10px; background: var(--blanc); border-radius: 14px; color: var(--encre); }
+.recherche-seance .champ { gap: 2px; padding: 4px 14px; min-width: 140px; border-right: 1px solid var(--trait); }
+.recherche-seance label { font-size: 11px; font-weight: 500; color: var(--gris); }
+.recherche-seance select { min-height: 28px; padding: 0; border: 0; border-radius: 0; font-weight: 600; box-shadow: none; }
+.hero-affiches { display: flex; justify-content: center; align-items: center; gap: 20px; }
+.hero-affiches .affiche { width: 200px; }
+.hero-affiches .affiche:first-child { width: 240px; transform: rotate(-2deg); }
+.cta { display: flex; justify-content: space-between; align-items: center; padding: 40px 48px; background: var(--rouge); color: var(--blanc); border-radius: 20px; }
+.cta h2 { margin-bottom: 8px; }
+.cta p { color: #f0d4d4; }

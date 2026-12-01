@@ -1,0 +1,18 @@
+/* connexion.css : connexion et inscription (écran partagé en deux) */
+.auth { display: grid; grid-template-columns: 480px 1fr; min-height: 100vh; }
+.auth-gauche { display: flex; flex-direction: column; justify-content: space-between; padding: 48px; background: linear-gradient(160deg, #991917, #4a0c0c); color: var(--blanc); }
+.auth-gauche h1 { font-size: 52px; margin-bottom: 16px; }
+.auth-gauche p { color: #f0d4d4; margin-bottom: 20px; }
+.auth-avantages li { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; font-weight: 500; }
+.auth-avantages li::before { content: "✓"; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: var(--blanc); color: var(--rouge); font-size: 13px; font-weight: 700; }
+.auth-gauche small { color: #e3b8b8; }
+.auth-droite { display: flex; align-items: center; justify-content: center; padding: 48px; }
+.auth-boite { width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 20px; }
+.onglets { display: inline-flex; align-self: flex-start; padding: 4px; background: var(--creme); border-radius: 10px; }
+.onglets a { padding: 8px 20px; border-radius: 8px; font-size: 14px; font-weight: 600; color: var(--gris); }
+.onglets a.actif { background: var(--rouge); color: var(--blanc); }
+.auth-boite h1 { font-size: 40px; }
+.auth-form { display: flex; flex-direction: column; gap: 16px; }
+.auth-bas { text-align: center; font-size: 13px; color: var(--gris); }
+.auth-bas a { color: var(--rouge); font-weight: 600; }
+.lien-oublie { align-self: flex-end; font-size: 13px; color: var(--rouge); font-weight: 600; }
