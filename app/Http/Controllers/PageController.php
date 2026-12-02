@@ -35,7 +35,7 @@ class PageController extends Controller
         return $films;
     }
 
-    private function cinemas(): array
+    private function getCinemas(): array
     {
         $base = [
             ['Bourg-en-Bresse', 'Bourg-en-Bresse', 'Ain · 01', '01000', 6, 'Accessible PMR'],
@@ -76,7 +76,7 @@ class PageController extends Controller
         return ['idSea' => $id, 'heureSea' => $h, 'salle' => $salle, 'places' => $places];
     }
 
-    private function offres(): array
+    private function getOffres(): array
     {
         return [
             ['idOff' => 1, 'libelleOff' => 'Plein tarif', 'conditionOff' => 'À partir de 26 ans', 'prix' => 11.5, 'defaut' => 0],
@@ -112,13 +112,13 @@ class PageController extends Controller
     public function accueil()
     {
         $films = $this->films();
-        $cinemas = $this->cinemas();
+        $cinemas = $this->getCinemas();
         return view('accueil', ['films' => $films, 'cinemas' => [$cinemas[8], $cinemas[5], $cinemas[11]]]);
     }
 
     public function cinemas()
     {
-        $cinemas = $this->cinemas();
+        $cinemas = $this->getCinemas();
         $departements = [];
         foreach ($cinemas as $c) {
             $nom = explode(' · ', $c['depCin'])[0];
@@ -129,7 +129,7 @@ class PageController extends Controller
 
     public function seances(?int $id = null)
     {
-        $cinemas = $this->cinemas();
+        $cinemas = $this->getCinemas();
         $cinema = $cinemas[($id ?? 9) - 1] ?? abort(404);
         $films = $this->films();
         $programme = [
