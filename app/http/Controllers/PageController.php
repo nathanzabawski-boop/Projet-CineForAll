@@ -2,16 +2,8 @@
 
 namespace App\Http\Controllers;
 
-/**
- * Contrôleur de démonstration du FRONT (Lot 2).
- * Les tableaux ci-dessous sont des DONNÉES FICTIVES pour voir les pages.
- * BACK : remplacer par les vrais modèles / DAO. Les clés suivent la règle
- * trigramme (titreFil = titre de la table Film, heureSea = heure de la table Séance...).
- * Dans les vues, $film['titreFil'] devient $film->titreFil avec les vrais modèles.
- */
 class PageController extends Controller
 {
-    /* ---------- Données fictives ---------- */
 
     private function films(): array
     {
@@ -70,7 +62,6 @@ class PageController extends Controller
         return [['LUN', 10], ['MAR', 11], ['MER', 12], ['JEU', 13], ['VEN', 14], ['SAM', 15], ['DIM', 16]];
     }
 
-    /** places = capacité de la salle − places déjà réservées pour la séance (calcul fait par le back) */
     private function seance(int $id, string $h, int $salle, int $places): array
     {
         return ['idSea' => $id, 'heureSea' => $h, 'salle' => $salle, 'places' => $places];
@@ -98,7 +89,7 @@ class PageController extends Controller
                 $total += $q * $o['prix'];
             }
         }
-        if (!$lignes) { // aucune place envoyée : exemple de démonstration
+        if (!$lignes) {
             $lignes = [['quantite' => 1, 'libelleOff' => 'Plein tarif', 'montant' => '11,50'], ['quantite' => 1, 'libelleOff' => 'Tarif étudiant', 'montant' => '8,90']];
             $total = 20.4;
         }
@@ -107,7 +98,6 @@ class PageController extends Controller
                 'heureSea' => '20:30', 'langue' => 'VF', 'lignes' => $lignes, 'total' => number_format($total, 2, ',', ' ')];
     }
 
-    /* ---------- Pages publiques ---------- */
 
     public function accueil()
     {
@@ -180,8 +170,6 @@ class PageController extends Controller
         return view('offres', ['offres' => $this->offres()]);
     }
 
-    /* ---------- Réservation ---------- */
-
     public function reservation(int $id)
     {
         $f = $this->films()[0];
@@ -200,8 +188,6 @@ class PageController extends Controller
     {
         return view('confirmation', ['commande' => $this->commande(), 'connecte' => true]);
     }
-
-    /* ---------- Compte ---------- */
 
     public function connexion()
     {
@@ -222,8 +208,6 @@ class PageController extends Controller
         ];
         return view('compte', ['compte' => $compte, 'reservations' => $reservations, 'connecte' => true]);
     }
-
-    /* ---------- Administration (rôle Admin) ---------- */
 
     public function adminFilms()
     {
