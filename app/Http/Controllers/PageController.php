@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 class PageController extends Controller
 {
 
-    private function films(): array
+    private function getFilms(): array
     {
         $base = [
             ['Dune : Troisième partie', 'Science-fiction', '2h36', '-13', '#e8a84a', '#4a2a1a'],
@@ -22,7 +22,7 @@ class PageController extends Controller
         $films = [];
         foreach ($base as $i => $b) {
             $films[] = ['idFil' => $i + 1, 'titreFil' => $b[0], 'genreFil' => $b[1], 'dureeFil' => $b[2],
-                        'restrictionFil' => $b[3], 'c1' => $b[4], 'c2' => $b[5]];
+                'restrictionFil' => $b[3], 'c1' => $b[4], 'c2' => $b[5]];
         }
         return $films;
     }
@@ -57,12 +57,12 @@ class PageController extends Controller
         return $cinemas;
     }
 
-    private function jours(): array
+    private function getJours(): array
     {
         return [['LUN', 10], ['MAR', 11], ['MER', 12], ['JEU', 13], ['VEN', 14], ['SAM', 15], ['DIM', 16]];
     }
 
-    private function seance(int $id, string $h, int $salle, int $places): array
+    private function creerSeance(int $id, string $h, int $salle, int $places): array
     {
         return ['idSea' => $id, 'heureSea' => $h, 'salle' => $salle, 'places' => $places];
     }
@@ -76,13 +76,13 @@ class PageController extends Controller
         ];
     }
 
-    private function commande(): array
+    private function getCommande(): array
     {
-        $films = $this->films();
+        $films = $this->getFilms();
         $places = (array) request()->input('places', []);
         $lignes = [];
         $total = 0;
-        foreach ($this->offres() as $o) {
+        foreach ($this->getOffres() as $o) {
             $q = (int) ($places[$o['idOff']] ?? 0);
             if ($q > 0) {
                 $lignes[] = ['quantite' => $q, 'libelleOff' => $o['libelleOff'], 'montant' => number_format($q * $o['prix'], 2, ',', ' ')];
@@ -94,14 +94,14 @@ class PageController extends Controller
             $total = 20.4;
         }
         return ['idRes' => 1024, 'idSea' => 3, 'titreFil' => $films[0]['titreFil'], 'c1' => $films[0]['c1'], 'c2' => $films[0]['c2'],
-                'nomCin' => 'CineForAll Lyon Part-Dieu', 'numeroSal' => 1, 'dateSea' => 'Lundi 10 novembre 2026',
-                'heureSea' => '20:30', 'langue' => 'VF', 'lignes' => $lignes, 'total' => number_format($total, 2, ',', ' ')];
+            'nomCin' => 'CineForAll Lyon Part-Dieu', 'numeroSal' => 1, 'dateSea' => 'Lundi 10 novembre 2026',
+            'heureSea' => '20:30', 'langue' => 'VF', 'lignes' => $lignes, 'total' => number_format($total, 2, ',', ' ')];
     }
 
 
     public function accueil()
     {
-        $films = $this->films();
+        $films = $this->getFilms();
         $cinemas = $this->getCinemas();
         return view('accueil', ['films' => $films, 'cinemas' => [$cinemas[8], $cinemas[5], $cinemas[11]]]);
     }
@@ -121,27 +121,27 @@ class PageController extends Controller
     {
         $cinemas = $this->getCinemas();
         $cinema = $cinemas[($id ?? 9) - 1] ?? abort(404);
-        $films = $this->films();
+        $films = $this->getFilms();
         $programme = [
-            ['film' => $films[0], 'versions' => ['VF' => [$this->seance(1, '14:00', 3, 118), $this->seance(2, '17:15', 3, 64), $this->seance(3, '20:30', 3, 42), $this->seance(4, '22:50', 1, 6)],
-                                                 'VOSTFR' => [$this->seance(5, '21:00', 5, 0)]]],
-            ['film' => $films[1], 'versions' => ['VF' => [$this->seance(6, '17:00', 2, 86), $this->seance(7, '20:30', 1, 12)],
-                                                 'VOSTFR' => [$this->seance(8, '19:15', 4, 55)]]],
-            ['film' => $films[2], 'versions' => ['VF' => [$this->seance(9, '15:30', 6, 92), $this->seance(10, '18:10', 6, 71), $this->seance(11, '20:45', 6, 30)]]],
-            ['film' => $films[5], 'versions' => ['VF' => [$this->seance(12, '16:00', 7, 140), $this->seance(13, '19:30', 7, 88)],
-                                                 'VOSTFR' => [$this->seance(14, '22:00', 7, 120)]]],
+            ['film' => $films[0], 'versions' => ['VF' => [$this->creerSeance(1, '14:00', 3, 118), $this->creerSeance(2, '17:15', 3, 64), $this->creerSeance(3, '20:30', 3, 42), $this->creerSeance(4, '22:50', 1, 6)],
+                'VOSTFR' => [$this->creerSeance(5, '21:00', 5, 0)]]],
+            ['film' => $films[1], 'versions' => ['VF' => [$this->creerSeance(6, '17:00', 2, 86), $this->creerSeance(7, '20:30', 1, 12)],
+                'VOSTFR' => [$this->creerSeance(8, '19:15', 4, 55)]]],
+            ['film' => $films[2], 'versions' => ['VF' => [$this->creerSeance(9, '15:30', 6, 92), $this->creerSeance(10, '18:10', 6, 71), $this->creerSeance(11, '20:45', 6, 30)]]],
+            ['film' => $films[5], 'versions' => ['VF' => [$this->creerSeance(12, '16:00', 7, 140), $this->creerSeance(13, '19:30', 7, 88)],
+                'VOSTFR' => [$this->creerSeance(14, '22:00', 7, 120)]]],
         ];
-        return view('seances', ['cinema' => $cinema, 'cinemas' => $cinemas, 'jours' => $this->jours(), 'programme' => $programme]);
+        return view('seances', ['cinema' => $cinema, 'cinemas' => $cinemas, 'jours' => $this->getJours(), 'programme' => $programme]);
     }
 
     public function catalogue()
     {
-        return view('catalogue', ['films' => $this->films()]);
+        return view('catalogue', ['films' => $this->getFilms()]);
     }
 
     public function film(int $id)
     {
-        $film = $this->films()[$id - 1] ?? abort(404);
+        $film = $this->getFilms()[$id - 1] ?? abort(404);
         $film += [
             'dateSortieFil' => '18 décembre 2026', 'nationaliteFil' => 'Américaine', 'langueFil' => 'VF · VOSTFR',
             'synopsisFil' => 'Synopsis du film : quelques lignes qui résument l’histoire sans en dévoiler la fin.',
@@ -154,39 +154,39 @@ class PageController extends Controller
             ],
         ];
         $versions = [
-            'VF' => [$this->seance(1, '14:00', 3, 118), $this->seance(2, '17:15', 3, 64), $this->seance(3, '20:30', 1, 12), $this->seance(4, '22:45', 3, 6)],
-            'VOSTFR' => [$this->seance(5, '19:00', 2, 38), $this->seance(6, '21:45', 2, 55)],
+            'VF' => [$this->creerSeance(1, '14:00', 3, 118), $this->creerSeance(2, '17:15', 3, 64), $this->creerSeance(3, '20:30', 1, 12), $this->creerSeance(4, '22:45', 3, 6)],
+            'VOSTFR' => [$this->creerSeance(5, '19:00', 2, 38), $this->creerSeance(6, '21:45', 2, 55)],
         ];
         $avis = [
             ['initiales' => 'LM', 'nom' => 'Lucas M.', 'dateAvi' => '3 novembre 2026', 'noteAvi' => '4,5', 'avisAvi' => 'Texte de l’avis du spectateur.'],
             ['initiales' => 'IM', 'nom' => 'Inès D.', 'dateAvi' => '30 octobre 2026', 'noteAvi' => '3', 'avisAvi' => 'Texte de l’avis du spectateur.'],
             ['initiales' => 'KB', 'nom' => 'Karim B.', 'dateAvi' => '28 octobre 2026', 'noteAvi' => '5', 'avisAvi' => 'Texte de l’avis du spectateur.'],
         ];
-        return view('film', ['film' => $film, 'jours' => $this->jours(), 'versions' => $versions, 'avis' => $avis]);
+        return view('film', ['film' => $film, 'jours' => $this->getJours(), 'versions' => $versions, 'avis' => $avis]);
     }
 
     public function offres()
     {
-        return view('offres', ['offres' => $this->offres()]);
+        return view('offres', ['offres' => $this->getOffres()]);
     }
 
     public function reservation(int $id)
     {
-        $f = $this->films()[0];
+        $f = $this->getFilms()[0];
         $seance = ['idSea' => $id, 'idCin' => 9, 'titreFil' => $f['titreFil'], 'dureeFil' => $f['dureeFil'], 'c1' => $f['c1'], 'c2' => $f['c2'],
-                   'dateSea' => 'Lundi 10 novembre 2026', 'heureSea' => '20:30', 'langue' => 'VF',
-                   'nomCin' => 'CineForAll Lyon Part-Dieu', 'numeroSal' => 1, 'placesDisponiblesSea' => 12];
-        return view('reservation', ['seance' => $seance, 'offres' => $this->offres(), 'connecte' => true]);
+            'dateSea' => 'Lundi 10 novembre 2026', 'heureSea' => '20:30', 'langue' => 'VF',
+            'nomCin' => 'CineForAll Lyon Part-Dieu', 'numeroSal' => 1, 'placesDisponiblesSea' => 12];
+        return view('reservation', ['seance' => $seance, 'offres' => $this->getOffres(), 'connecte' => true]);
     }
 
     public function commandeRecap()
     {
-        return view('commande', ['commande' => $this->commande(), 'connecte' => true]);
+        return view('commande', ['commande' => $this->getCommande(), 'connecte' => true]);
     }
 
     public function confirmation()
     {
-        return view('confirmation', ['commande' => $this->commande(), 'connecte' => true]);
+        return view('confirmation', ['commande' => $this->getCommande(), 'connecte' => true]);
     }
 
     public function connexion()
@@ -211,7 +211,7 @@ class PageController extends Controller
 
     public function adminFilms()
     {
-        $films = array_map(fn ($f) => $f + ['dateSortieFil' => '18/12/2026', 'publie' => true], array_slice($this->films(), 0, 5));
+        $films = array_map(fn ($f) => $f + ['dateSortieFil' => '18/12/2026', 'publie' => true], array_slice($this->getFilms(), 0, 5));
         $films[4]['publie'] = false;
         return view('admin.films', ['films' => $films, 'admin' => true]);
     }
@@ -220,23 +220,23 @@ class PageController extends Controller
     {
         $f = null;
         if ($id !== null) {
-            $f = ($this->films()[$id - 1] ?? abort(404)) + [
-                'dateSortieIso' => '2026-12-18', 'nationaliteFil' => 'Américaine', 'langueFil' => 'VF · VOSTFR',
-                'realisateur' => 'Prénom Nom', 'acteurs' => ['Acteur Un', 'Acteur Deux', 'Acteur Trois'],
-                'synopsisFil' => 'Synopsis actuel du film (texte existant pré-rempli).',
-            ];
+            $f = ($this->getFilms()[$id - 1] ?? abort(404)) + [
+                    'dateSortieIso' => '2026-12-18', 'nationaliteFil' => 'Américaine', 'langueFil' => 'VF · VOSTFR',
+                    'realisateur' => 'Prénom Nom', 'acteurs' => ['Acteur Un', 'Acteur Deux', 'Acteur Trois'],
+                    'synopsisFil' => 'Synopsis actuel du film (texte existant pré-rempli).',
+                ];
         }
         return view('admin.film-form', ['f' => $f ?? [], 'modifier' => $id !== null, 'admin' => true]);
     }
 
     public function adminCinemas()
     {
-        return view('admin.cinemas', ['cinemas' => array_slice($this->cinemas(), 0, 6), 'admin' => true]);
+        return view('admin.cinemas', ['cinemas' => array_slice($this->getCinemas(), 0, 6), 'admin' => true]);
     }
 
     public function adminCinemaForm(int $id)
     {
-        $c = $this->cinemas()[$id - 1] ?? abort(404);
+        $c = $this->getCinemas()[$id - 1] ?? abort(404);
         $salles = [];
         foreach ([240, 180, 160, 120] as $i => $cap) {
             $salles[] = ['numeroSal' => $i + 1, 'capaciteSal' => $cap];
