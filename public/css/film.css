@@ -1,0 +1,38 @@
+/* film.css : fiche d'un film */
+.fiche-hero { background: linear-gradient(120deg, #17172e, #4a1220 60%, #6e1010); color: var(--blanc); padding: 48px 0; }
+.fiche-hero .conteneur { display: grid; grid-template-columns: 300px 1fr; gap: 56px; align-items: start; }
+.fiche-hero .affiche { box-shadow: 0 16px 40px rgba(0, 0, 0, .45); }
+.fiche-infos { display: flex; flex-direction: column; gap: 18px; align-items: flex-start; }
+.fiche-hero .ariane { color: #d9c9d0; }
+.fiche-hero h1 { font-size: 60px; }
+.fiche-meta { display: flex; gap: 48px; }
+.fiche-meta small { display: block; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: #cdbcc5; }
+.fiche-meta strong { font-size: 15px; }
+.fiche-note { display: flex; align-items: center; gap: 10px; }
+.etoiles { color: var(--or); letter-spacing: 2px; font-size: 18px; }
+.fiche-synopsis { max-width: 72ch; color: #ece4e8; line-height: 1.65; }
+.fiche-boutons { display: flex; gap: 12px; }
+.seances-bloc { display: flex; flex-direction: column; gap: 20px; }
+.seances-bloc .seances-filtres .champ { width: 260px; }
+.distribution { display: flex; flex-direction: column; gap: 20px; }
+.realisateur { display: flex; align-items: center; gap: 20px; padding: 20px 24px; background: var(--blanc); border: 1px solid var(--trait); border-radius: 16px; }
+.avatar-grand { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 64px; height: 64px; border-radius: 50%; background: linear-gradient(135deg, var(--c1, #3a2a4a), var(--c2, #b8561a)); color: var(--blanc); font-weight: 700; font-size: 18px; }
+.realisateur small { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--rouge); font-weight: 700; }
+.realisateur h3 { font-size: 20px; }
+.realisateur p { font-size: 13px; color: var(--gris); }
+.acteurs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+.acteur { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 24px; background: var(--blanc); border: 1px solid var(--trait); border-radius: 16px; text-align: center; }
+.acteur strong { margin-top: 6px; }
+.acteur span { font-size: 13px; color: var(--gris); }
+.avis-grille { display: grid; grid-template-columns: 300px 1fr; gap: 32px; align-items: start; }
+.avis-score { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 36px 24px; background: var(--rose); border-radius: 20px; color: var(--rouge); }
+.avis-score strong { font: 400 72px/1 var(--police-titre); }
+.avis-score span { font-weight: 700; letter-spacing: .1em; font-size: 13px; }
+.avis-score small { color: var(--gris); }
+.avis-liste { display: flex; flex-direction: column; gap: 16px; }
+.avis-carte { display: flex; gap: 16px; padding: 20px; background: var(--creme); border-radius: 14px; }
+.avis-carte .avatar { flex: none; }
+.avis-carte-corps { flex: 1; }
+.avis-carte-tete { display: flex; justify-content: space-between; margin-bottom: 6px; }
+.avis-carte-tete small { display: block; color: var(--gris); }
+.avis-carte-tete b { color: var(--or); }

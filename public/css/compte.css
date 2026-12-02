@@ -1,0 +1,11 @@
+/* compte.css : espace "Mon compte" */
+.compte-entete { display: flex; align-items: center; gap: 20px; }
+.compte-entete .avatar { width: 72px; height: 72px; font-size: 24px; }
+.compte-grille { display: grid; grid-template-columns: 1fr 380px; gap: 32px; padding-block: 48px 72px; align-items: start; }
+.reservation-ligne { display: flex; justify-content: space-between; align-items: center; padding: 18px 0; border-top: 1px solid var(--trait); }
+.reservation-ligne:first-of-type { border-top: 0; }
+.reservation-ligne strong { display: block; font-size: 16px; }
+.reservation-ligne span { font-size: 13px; color: var(--gris); }
+.infos-liste { display: flex; flex-direction: column; gap: 14px; margin-bottom: 20px; }
+.infos-liste dt { font-size: 12px; color: var(--gris); }
+.infos-liste dd { font-weight: 600; }

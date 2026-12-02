@@ -1,0 +1,169 @@
+/* ==========================================================
+   CineForAll - global.css  (styles communs à TOUTES les pages)
+   Maquette Figma 1440 px, version ordinateur uniquement.
+   Contenu : 1 variables · 2 base · 3 header · 4 footer · 5 boutons
+             6 puces/étiquettes · 7 formulaires · 8 bandeau de page
+             9 cartes (film, cinéma) · 10 étapes · 11 pagination
+   ========================================================== */
+
+/* 1. Variables (couleurs et polices de la charte graphique) */
+:root {
+  --rouge: #991917;          /* couleur du logo (imposée) */
+  --rouge-survol: #7f1312;
+  --rouge-fonce: #5c0f0f;
+  --encre: #17171c;
+  --gris: #6a6a77;
+  --creme: #f7f4f2;
+  --trait: #e8e2de;
+  --rose: #fbecec;
+  --or: #f5a800;
+  --vert: #1f7a4d;
+  --blanc: #ffffff;
+  --gris-clair: #a6a6b0;
+  --police-titre: 'Lilita One', sans-serif;   /* police du logo (imposée) */
+  --police-texte: 'Inter', sans-serif;
+  --largeur: min(1280px, calc(100% - 80px));
+}
+
+/* 2. Base */
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; min-width: 1100px; min-height: 100vh; display: flex; flex-direction: column; background: var(--blanc); color: var(--encre); font: 400 15px/1.55 var(--police-texte); }
+main { flex: 1; }
+img { max-width: 100%; display: block; }
+a { color: inherit; text-decoration: none; }
+h1, h2, h3, h4, p, ul, ol, dl, dd { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+h1, h2 { font-family: var(--police-titre); font-weight: 400; line-height: 1.1; }
+h1 { font-size: 52px; }
+h2 { font-size: 32px; }
+h3 { font-size: 22px; font-weight: 700; }
+:focus-visible { outline: 3px solid var(--or); outline-offset: 2px; }
+.conteneur { width: var(--largeur); margin-inline: auto; }
+.section { padding-block: 64px; }
+.section-creme { background: var(--creme); }
+.section-tete { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 28px; }
+.lien-rouge { color: var(--rouge); font-weight: 600; font-size: 14px; }
+.lien-rouge:hover { text-decoration: underline; }
+.gris { color: var(--gris); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* 3. En-tête (header) */
+.entete { position: sticky; top: 0; z-index: 20; background: var(--blanc); border-bottom: 1px solid var(--trait); }
+.entete-interieur { width: var(--largeur); margin-inline: auto; height: 72px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
+.logo-lien { display: inline-flex; width: fit-content; }
+.logo { height: 44px; width: auto; }
+.menu { display: flex; gap: 32px; }
+.menu a { font-weight: 500; padding-block: 8px; }
+.menu a:hover, .menu a[aria-current="page"] { color: var(--rouge); }
+.menu a[aria-current="page"] { font-weight: 600; }
+.entete-actions { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
+.badge-admin { background: var(--rose); color: var(--rouge); font: 700 12px var(--police-texte); letter-spacing: .06em; padding: 5px 12px; border-radius: 999px; }
+.avatar { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; background: var(--rose); color: var(--rouge); font-weight: 700; font-size: 14px; }
+.profil-lien { display: inline-flex; align-items: center; gap: 10px; font-weight: 500; }
+
+/* 4. Pied de page (footer) */
+.pied { margin-top: auto; background: var(--encre); color: var(--gris-clair); padding: 56px 0 28px; }
+.pied-haut { width: var(--largeur); margin-inline: auto; display: grid; grid-template-columns: 1fr auto auto auto; gap: 96px; padding-bottom: 40px; border-bottom: 1px solid #33333b; }
+.pied p { max-width: 38ch; margin-top: 16px; font-size: 14px; }
+.pied h4 { color: var(--blanc); font-size: 14px; margin-bottom: 14px; }
+.pied li { margin-bottom: 8px; font-size: 14px; }
+.pied a:hover { color: var(--blanc); }
+.pied-bas { width: var(--largeur); margin: 24px auto 0; font-size: 13px; }
+/* Logo en blanc à partir du même fichier logo.jpeg (un seul fichier de logo, exigence du cahier des charges) */
+.logo-blanc { height: 44px; width: auto; filter: grayscale(1) invert(1) brightness(1.5); mix-blend-mode: screen; }
+
+/* 5. Boutons */
+.bouton { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 22px; border: 1.5px solid var(--rouge); border-radius: 10px; font: 600 14px var(--police-texte); cursor: pointer; transition: background-color .15s, color .15s; }
+.bouton-plein { background: var(--rouge); color: var(--blanc); }
+.bouton-plein:hover { background: var(--rouge-survol); border-color: var(--rouge-survol); }
+.bouton-contour { background: var(--blanc); color: var(--rouge); }
+.bouton-contour:hover { background: var(--rose); }
+.bouton-blanc { background: var(--blanc); color: var(--rouge); border-color: var(--blanc); }
+.bouton-bloc { width: 100%; }
+.bouton-petit { min-height: 36px; padding: 0 16px; font-size: 13px; }
+
+/* 6. Puces (filtres) et étiquettes */
+.puces { display: flex; flex-wrap: wrap; gap: 8px; }
+.puce { display: inline-flex; align-items: center; gap: 6px; padding: 6px 16px; border: 1px solid var(--trait); border-radius: 999px; background: var(--blanc); font-size: 13px; font-weight: 500; cursor: pointer; }
+.puce small { color: var(--gris); }
+.puce:hover { border-color: var(--rouge); }
+.puce.actif { background: var(--rouge); border-color: var(--rouge); color: var(--blanc); }
+.puce.actif small { color: #f0c9c9; }
+.etiquette { display: inline-block; padding: 3px 10px; border: 1px solid var(--trait); border-radius: 999px; background: var(--blanc); font-size: 12px; font-weight: 500; color: var(--gris); }
+.etiquette-rouge { background: var(--rouge); border-color: var(--rouge); color: var(--blanc); }
+.etiquette-sombre { background: rgba(255, 255, 255, .16); border-color: transparent; color: var(--blanc); }
+.statut { display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 13px; font-weight: 600; }
+.statut-ok { background: #e2f1e9; color: var(--vert); }
+.statut-brouillon { background: var(--creme); color: var(--gris); }
+
+/* 7. Formulaires */
+.champ { display: flex; flex-direction: column; gap: 8px; }
+.champ label, .etiquette-champ { font-size: 14px; font-weight: 600; }
+.champ input, .champ select, .champ textarea { width: 100%; min-height: 48px; padding: 0 16px; border: 1px solid var(--trait); border-radius: 12px; background: var(--blanc); color: var(--encre); font: 400 15px var(--police-texte); }
+.champ textarea { min-height: 120px; padding: 14px 16px; resize: vertical; }
+.champ input::placeholder, .champ textarea::placeholder { color: var(--gris); }
+.champ input:focus, .champ select:focus, .champ textarea:focus { border-color: var(--rouge); outline: none; box-shadow: 0 0 0 3px var(--rose); }
+.ligne-champs { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.case { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.case input { width: 18px; height: 18px; accent-color: var(--rouge); }
+.filtres { display: flex; gap: 12px; align-items: center; }
+.filtres .champ { flex: none; }
+.filtres .champ-large { flex: 1; }
+.filtres select, .filtres input { min-height: 44px; }
+
+/* 8. Bandeau de page (fond crème avec fil d'Ariane et titre) */
+.bandeau { background: var(--creme); padding: 36px 0 40px; border-bottom: 1px solid var(--trait); }
+.bandeau .conteneur { display: flex; flex-direction: column; gap: 14px; }
+.ariane { font-size: 13px; color: var(--gris); display: flex; gap: 8px; }
+.ariane a:hover { color: var(--rouge); }
+.bandeau-sous-titre { color: var(--gris); }
+
+/* 9. Cartes */
+.carte { background: var(--blanc); border: 1px solid var(--trait); border-radius: 20px; padding: 28px; }
+.carte > h3, .carte-titre { margin-bottom: 20px; }
+.grille-films { display: grid; grid-template-columns: repeat(5, 1fr); gap: 24px; }
+.carte-film { display: flex; flex-direction: column; gap: 12px; }
+.affiche { aspect-ratio: 2 / 3; border-radius: 14px; background: linear-gradient(160deg, var(--c1, #3a2a4a), var(--c2, #8a3a2a)); display: flex; align-items: flex-end; padding: 14px; color: var(--blanc); font-weight: 700; font-size: 15px; overflow: hidden; }
+.affiche img { width: 100%; height: 100%; object-fit: cover; }
+.carte-film:hover .affiche { box-shadow: 0 8px 24px rgba(23, 23, 28, .25); }
+.carte-film strong { font-size: 15px; line-height: 1.3; }
+.carte-film span { font-size: 13px; color: var(--gris); }
+.grille-cinemas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+.carte-cinema { display: flex; flex-direction: column; gap: 10px; padding: 14px 14px 18px; background: var(--blanc); border: 1px solid var(--trait); border-radius: 16px; }
+.carte-cinema-photo { position: relative; height: 150px; border-radius: 10px; background: linear-gradient(135deg, var(--c1, #6a6a77), var(--c2, #2c2c34)); }
+.carte-cinema-photo .etiquette { position: absolute; top: 10px; left: 10px; }
+.carte-cinema h3 { font-size: 17px; margin-top: 6px; }
+.carte-cinema p { font-size: 13px; color: var(--gris); }
+.carte-cinema .etiquettes { display: flex; gap: 8px; }
+.carte-cinema .bouton { margin-top: 6px; }
+
+/* Horaires de séances */
+.horaires { display: flex; flex-wrap: wrap; gap: 12px; }
+.horaire { display: inline-flex; flex-direction: column; align-items: center; min-width: 96px; padding: 8px 16px; background: var(--blanc); border: 1px solid var(--trait); border-radius: 10px; }
+.horaire strong { font-size: 16px; }
+.horaire span { font-size: 12px; color: var(--gris); }
+.horaire:hover { border-color: var(--rouge); }
+.horaire-bientot span { color: var(--rouge); font-weight: 600; }
+.horaire-complet { opacity: .45; pointer-events: none; }
+.jours { display: flex; gap: 8px; }
+.jour { display: flex; flex-direction: column; align-items: center; width: 56px; padding: 8px 0; border: 1px solid var(--trait); border-radius: 10px; background: var(--blanc); font-size: 11px; font-weight: 600; color: var(--gris); }
+.jour strong { font-size: 18px; color: var(--encre); }
+.jour.actif { background: var(--rouge); border-color: var(--rouge); color: #f0c9c9; }
+.jour.actif strong { color: var(--blanc); }
+
+/* 10. Étapes de réservation */
+.etapes { display: flex; align-items: center; gap: 12px; }
+.etape { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--gris); }
+.etape-rond { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--trait); background: var(--blanc); font-weight: 600; font-size: 13px; }
+.etape.fait .etape-rond, .etape.actif .etape-rond { background: var(--rouge); border-color: var(--rouge); color: var(--blanc); }
+.etape.fait, .etape.actif { color: var(--encre); }
+.etape.actif { font-weight: 700; }
+.etape-lien { width: 56px; height: 2px; background: var(--trait); }
+.etape-lien.fait { background: var(--rouge); }
+
+/* 11. Pagination */
+.pagination { display: flex; justify-content: center; gap: 8px; margin-top: 40px; }
+.pagination a { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border: 1px solid var(--trait); border-radius: 8px; font-size: 14px; font-weight: 500; }
+.pagination a.actif { background: var(--rouge); border-color: var(--rouge); color: var(--blanc); }
+.pagination a:hover { border-color: var(--rouge); }
+.bouton:disabled { opacity: .45; cursor: not-allowed; }
