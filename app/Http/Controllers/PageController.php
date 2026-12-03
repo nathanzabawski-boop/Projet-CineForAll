@@ -2,245 +2,925 @@
 
 namespace App\Http\Controllers;
 
+use App\DAO\AvisDAO;
+use App\DAO\CinemaDAO;
+use App\DAO\CompteDAO;
+use App\DAO\FilmDAO;
+use App\DAO\OffreDAO;
+use App\DAO\ReservationDAO;
+use App\DAO\SeanceDAO;
+use App\Models\Cinema;
+use App\Models\Compte;
+use App\Models\Film;
+use App\Models\Seance;
+use Carbon\Carbon;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
+use RuntimeException;
+
 class PageController extends Controller
 {
+    public function __construct(
+        private readonly FilmDAO $filmDAO,
+        private readonly CinemaDAO $cinemaDAO,
+        private readonly SeanceDAO $seanceDAO,
+        private readonly OffreDAO $offreDAO,
+        private readonly ReservationDAO $reservationDAO,
+        private readonly AvisDAO $avisDAO,
+        private readonly CompteDAO $compteDAO,
+    ) {}
 
-    private function getFilms(): array
+    public function accueil(): View
     {
-        $base = [
-            ['Dune : Troisième partie', 'Science-fiction', '2h36', '-13', '#e8a84a', '#4a2a1a'],
-            ['Angry Birds : La grande envolée', 'Aventure, Comédie', '1h35', 'Tout public', '#c8501e', '#2a1a3a'],
-            ['I Play Rocky', 'Drame', '2h05', 'Tout public', '#3a7ab8', '#a82a2a'],
-            ['Kaamelott : Deuxième volet (Partie 2)', 'Aventure, Drame, Historique', '2h18', '-12', '#4a6a4a', '#2a2a1a'],
-            ['Godzilla Minus Zero', 'Action', '2h15', '-12', '#1a3a5a', '#0a1a2a'],
-            ['Hunger Games : Lever de soleil sur la moisson', 'Science-fiction', '2h37', '-12', '#2a5a3a', '#1a2a1a'],
-            ['Marsupilami', 'Aventure, Comédie', '1h50', 'Tout public', '#e8b830', '#c85a2a'],
-            ['The Vélociraptor', 'Action, Comédie, Horreur', '1h45', '-12', '#7a2a1a', '#2a1a1a'],
-            ['Le Diable s’habille en Prada 2', 'Comédie, Drame', '1h59', 'Tout public', '#b81a2a', '#3a1a2a'],
-            ['Avatar : fire and ash', 'Science-fiction', '3h17', 'Tout public', '#1a6a8a', '#2a1a4a'],
-        ];
-        $films = [];
-        foreach ($base as $i => $b) {
-            $films[] = ['idFil' => $i + 1, 'titreFil' => $b[0], 'genreFil' => $b[1], 'dureeFil' => $b[2],
-                'restrictionFil' => $b[3], 'c1' => $b[4], 'c2' => $b[5]];
-        }
-        return $films;
+        $films = $this->filmDAO->findAllPublished()
+            ->map(fn (Film $film): array => $this->formatFilmCard($film))
+            ->all();
+
+        $cinemas = $this->cinemaDAO->findFeatured(3)
+            ->map(fn (Cinema $cinema): array => $this->formatCinemaCard($cinema))
+            ->all();
+
+        $villes = $this->cinemaDAO->getVillesPrincipales(25);
+
+        return view('accueil', [
+            'films' => $films,
+            'cinemas' => $cinemas,
+            'villes' => $villes,
+            'totalCinemas' => $this->cinemaDAO->countAll(),
+        ]);
     }
 
-    private function getCinemas(): array
+    public function catalogue(Request $request): View
     {
-        $base = [
-            ['Bourg-en-Bresse', 'Bourg-en-Bresse', 'Ain · 01', '01000', 6, 'Accessible PMR'],
-            ['Oyonnax', 'Oyonnax', 'Ain · 01', '01100', 3, 'Accessible PMR'],
-            ['Annonay', 'Annonay', 'Ardèche · 07', '07100', 2, 'Accès PMR partiel'],
-            ['Aubenas', 'Aubenas', 'Ardèche · 07', '07200', 4, 'Accessible PMR'],
-            ['Valence Pôle 2', 'Valence', 'Drôme · 26', '26000', 5, 'Accessible PMR'],
-            ['Grenoble Europole', 'Grenoble', 'Isère · 38', '38000', 6, 'Accessible PMR'],
-            ['Vienne Centre', 'Vienne', 'Isère · 38', '38200', 4, 'Accessible PMR'],
-            ['Saint-Étienne Châteaucreux', 'Saint-Étienne', 'Loire · 42', '42000', 7, 'Accessible PMR'],
-            ['Lyon Part-Dieu', 'Lyon', 'Rhône · 69', '69003', 8, 'Accessible PMR'],
-            ['Villeurbanne Gratte-Ciel', 'Villeurbanne', 'Rhône · 69', '69100', 6, 'Accessible PMR'],
-            ['Chambéry Curial', 'Chambéry', 'Savoie · 73', '73000', 4, 'Accessible PMR'],
-            ['Annecy Centre', 'Annecy', 'Haute-Savoie · 74', '74000', 5, 'Accessible PMR'],
+        $filters = [
+            'q' => $request->query('q'),
+            'genre' => $request->query('genre'),
+            'nationalite' => $request->query('nationalite'),
+            'restriction' => $request->query('restriction'),
+            'langue' => $request->query('langue'),
+            'tri' => $request->query('tri'),
         ];
-        $cinemas = [];
-        foreach ($base as $i => $b) {
-            $cinemas[] = [
-                'idCin' => $i + 1, 'nomCin' => 'CineForAll ' . $b[0], 'villeCin' => $b[1], 'depCin' => $b[2],
-                'rueCin' => ($i + 1) . ' rue Exemple', 'codePostalCin' => $b[3], 'nbSallesCin' => $b[4],
-                'accessibiliteCin' => $b[5], 'horairesCin' => 'Ouvert 7j/7 · 9h30 – 23h30',
-                'ouvertureCin' => '09:30', 'fermetureCin' => '23:30', 'ouvertCin' => true,
-                'telCin' => '04 00 00 00 00', 'presentationCin' => 'Texte de présentation du cinéma.',
-                'c1' => '#6a6a77', 'c2' => '#2c2c34',
+
+        $paginator = $this->filmDAO->searchAndPaginate($filters, 12);
+        $films = collect($paginator->items())
+            ->map(fn (Film $film): array => $this->formatFilmCard($film))
+            ->all();
+
+        return view('catalogue', [
+            'films' => $films,
+            'paginator' => $paginator,
+            'totalFilms' => $this->filmDAO->countPublished(),
+            'options' => $this->filmDAO->getFilterOptions(),
+            'filters' => $filters,
+        ]);
+    }
+
+    public function cinemas(Request $request): View
+    {
+        $filters = [
+            'q' => $request->query('q') ?: $request->query('ville'),
+            'departement' => $request->query('departement'),
+            'pmr' => $request->query('pmr'),
+            'tri' => $request->query('tri'),
+        ];
+
+        $paginator = $this->cinemaDAO->searchAndPaginate($filters, 24);
+        $cinemas = collect($paginator->items())
+            ->map(fn (Cinema $cinema): array => $this->formatCinemaCard($cinema))
+            ->all();
+
+        return view('cinemas', [
+            'cinemas' => $cinemas,
+            'paginator' => $paginator,
+            'totalCinemas' => $this->cinemaDAO->countAll(),
+            'departements' => $this->cinemaDAO->getTopDepartements(12),
+            'filters' => $filters,
+        ]);
+    }
+
+    public function seances(Request $request, ?string $id = null): View
+    {
+        $cinemaId = $id ?: ($request->query('cinema') ?: 'cin-0001');
+        $cinemaModel = $this->cinemaDAO->findById($cinemaId)
+            ?? $this->cinemaDAO->findNetworkCinemas(1)->first()
+            ?? abort(404);
+
+        $cinemasList = $this->cinemaDAO->findNetworkCinemas(40);
+        if (! $cinemasList->contains('id_cinema', $cinemaModel->id_cinema)) {
+            $cinemasList->prepend($cinemaModel);
+        }
+
+        $dates = $this->seanceDAO->getDatesDisponibles($cinemaModel->id_cinema);
+        $selectedDate = $request->query('date') ?: null;
+        $selectedVersion = $request->query('version') ?: null;
+
+        $seancesModels = $this->seanceDAO->findByCinema($cinemaModel->id_cinema, $selectedDate, $selectedVersion);
+
+        $programmeParFilm = [];
+        foreach ($seancesModels as $seance) {
+            if (! $seance->film) {
+                continue;
+            }
+            $filmId = $seance->film->id_film;
+            if (! isset($programmeParFilm[$filmId])) {
+                $programmeParFilm[$filmId] = [
+                    'film' => $this->formatFilmCard($seance->film),
+                    'versions' => [],
+                ];
+            }
+            $version = $seance->version ?: 'VF';
+            $programmeParFilm[$filmId]['versions'][$version][] = [
+                'idSea' => $seance->id_seance,
+                'heureSea' => $seance->heure_seance,
+                'dateSea' => $seance->date_seance ? $seance->date_seance->format('d/m/Y') : '',
+                'salle' => $seance->salle?->numero_salle ?? 'Salle 1',
+                'places' => $seance->nbr_places_disponibles,
             ];
         }
-        return $cinemas;
+
+        return view('seances', [
+            'cinema' => $this->formatCinemaCard($cinemaModel),
+            'cinemas' => $cinemasList->map(fn (Cinema $c): array => $this->formatCinemaCard($c))->all(),
+            'jours' => $this->formatJours($dates),
+            'selectedDate' => $selectedDate,
+            'selectedVersion' => $selectedVersion,
+            'programme' => array_values($programmeParFilm),
+        ]);
     }
 
-    private function getJours(): array
+    public function film(Request $request, string $id): View
     {
-        return [['LUN', 10], ['MAR', 11], ['MER', 12], ['JEU', 13], ['VEN', 14], ['SAM', 15], ['DIM', 16]];
-    }
+        $filmModel = $this->filmDAO->findByIdWithDetails($id) ?? abort(404);
+        $base = $this->formatFilmCard($filmModel);
 
-    private function creerSeance(int $id, string $h, int $salle, int $places): array
-    {
-        return ['idSea' => $id, 'heureSea' => $h, 'salle' => $salle, 'places' => $places];
-    }
+        $realisateur = $filmModel->realisateurs->first();
+        $realBioParts = [];
+        if ($realisateur?->date_naissance_real) {
+            $realBioParts[] = 'Né en '.$realisateur->date_naissance_real->format('Y');
+        }
+        if ($realisateur?->presentation_real) {
+            $realBioParts[] = $realisateur->presentation_real;
+        }
+        if ($realisateur?->prochaine_sortie_real) {
+            $realBioParts[] = 'Prochaine sortie : '.$realisateur->prochaine_sortie_real;
+        }
 
-    private function getOffres(): array
-    {
-        return [
-            ['idOff' => 1, 'libelleOff' => 'Plein tarif', 'conditionOff' => 'À partir de 26 ans', 'prix' => 11.5, 'defaut' => 0],
-            ['idOff' => 2, 'libelleOff' => 'Tarif étudiant', 'conditionOff' => 'Sur présentation de la carte', 'prix' => 8.9, 'defaut' => 0],
-            ['idOff' => 3, 'libelleOff' => 'Moins de 14 ans', 'conditionOff' => 'Accompagné d’un adulte', 'prix' => 6.5, 'defaut' => 0],
+        $actorColors = [
+            ['#7a3a8a', '#e8a84a'],
+            ['#3a5a3a', '#e8a84a'],
+            ['#8a3a1a', '#d8a84a'],
+            ['#2a6a4a', '#c85a2a'],
         ];
-    }
 
-    private function getCommande(): array
-    {
-        $films = $this->getFilms();
-        $places = (array) request()->input('places', []);
-        $lignes = [];
-        $total = 0;
-        foreach ($this->getOffres() as $o) {
-            $q = (int) ($places[$o['idOff']] ?? 0);
-            if ($q > 0) {
-                $lignes[] = ['quantite' => $q, 'libelleOff' => $o['libelleOff'], 'montant' => number_format($q * $o['prix'], 2, ',', ' ')];
-                $total += $q * $o['prix'];
+        $acteurs = [];
+        foreach ($filmModel->acteurs->values() as $idx => $acteur) {
+            $col = $actorColors[$idx % count($actorColors)];
+            $acteurs[] = [
+                'initiales' => $acteur->initiales(),
+                'nom' => $acteur->nomComplet(),
+                'role' => $acteur->pays_acteur ?: 'Distribution',
+                'c1' => $col[0],
+                'c2' => $col[1],
+            ];
+        }
+
+        $film = $base + [
+            'dateSortieFil' => $filmModel->date_sortie
+                ? $this->formatDateFr($filmModel->date_sortie)
+                : 'À venir',
+            'nationaliteFil' => $filmModel->nationalite ?: 'Non précisée',
+            'langueFil' => $filmModel->langue_film ?: 'VF / VOSTFR',
+            'synopsisFil' => $filmModel->synopsis ?: 'Aucun synopsis renseigné pour ce film.',
+            'realisateur' => [
+                'initiales' => $realisateur ? $realisateur->initiales() : 'NR',
+                'nom' => $realisateur ? $realisateur->nomComplet() : 'Réalisateur non renseigné',
+                'bio' => $realBioParts !== [] ? implode(' · ', $realBioParts) : 'Information non renseignée.',
+            ],
+            'acteurs' => $acteurs,
+        ];
+
+        $selectedCinema = $request->query('cinema') ?: null;
+        $selectedDate = $request->query('date') ?: null;
+        $seances = $this->seanceDAO->findByFilm($filmModel->id_film, $selectedCinema, $selectedDate);
+        $dates = $this->seanceDAO->getDatesDisponibles($selectedCinema, $filmModel->id_film);
+
+        $versions = [];
+        $cinemasDisponibles = [];
+        foreach ($filmModel->seances as $s) {
+            if ($s->salle?->cinema) {
+                $cinemasDisponibles[$s->salle->cinema->id_cinema] = $s->salle->cinema->nom_cinema;
             }
         }
-        if (!$lignes) {
-            $lignes = [['quantite' => 1, 'libelleOff' => 'Plein tarif', 'montant' => '11,50'], ['quantite' => 1, 'libelleOff' => 'Tarif étudiant', 'montant' => '8,90']];
-            $total = 20.4;
+
+        foreach ($seances as $s) {
+            $v = $s->version ?: 'VF';
+            $versions[$v][] = [
+                'idSea' => $s->id_seance,
+                'heureSea' => $s->heure_seance,
+                'salle' => $s->salle?->numero_salle ?? 'Salle 1',
+                'cinema' => $s->salle?->cinema?->nom_cinema ?? '',
+                'places' => $s->nbr_places_disponibles,
+            ];
         }
-        return ['idRes' => 1024, 'idSea' => 3, 'titreFil' => $films[0]['titreFil'], 'c1' => $films[0]['c1'], 'c2' => $films[0]['c2'],
-            'nomCin' => 'CineForAll Lyon Part-Dieu', 'numeroSal' => 1, 'dateSea' => 'Lundi 10 novembre 2026',
-            'heureSea' => '20:30', 'langue' => 'VF', 'lignes' => $lignes, 'total' => number_format($total, 2, ',', ' ')];
+
+        $avisModels = $this->avisDAO->findByFilm($filmModel->id_film);
+        $avis = $avisModels->map(function ($a): array {
+            return [
+                'initiales' => $a->compte ? $a->compte->initiales() : 'SP',
+                'nom' => $a->compte ? $a->compte->nomCourt() : 'Spectateur',
+                'dateAvi' => $a->date_avis ? $this->formatDateFr($a->date_avis) : '',
+                'noteAvi' => (string) $a->note_spectateur,
+                'avisAvi' => $a->avis_spectateur,
+            ];
+        })->all();
+
+        $nbAvis = count($avis);
+        $moyenne = $nbAvis > 0
+            ? number_format((float) $avisModels->avg('note_spectateur'), 1, ',', ' ')
+            : '–';
+
+        return view('film', [
+            'film' => $film,
+            'jours' => $this->formatJours($dates),
+            'selectedDate' => $selectedDate,
+            'selectedCinema' => $selectedCinema,
+            'cinemasDisponibles' => $cinemasDisponibles,
+            'versions' => $versions,
+            'avis' => $avis,
+            'nbAvis' => $nbAvis,
+            'moyenneNote' => $moyenne,
+        ]);
     }
 
-
-    public function accueil()
+    public function ajouterAvis(Request $request, string $id): RedirectResponse
     {
-        $films = $this->getFilms();
-        $cinemas = $this->getCinemas();
-        return view('accueil', ['films' => $films, 'cinemas' => [$cinemas[8], $cinemas[5], $cinemas[11]]]);
-    }
+        $film = $this->filmDAO->findById($id) ?? abort(404);
 
-    public function cinemas()
-    {
-        $cinemas = $this->getCinemas();
-        $departements = [];
-        foreach ($cinemas as $c) {
-            $nom = explode(' · ', $c['depCin'])[0];
-            $departements[$nom] = ($departements[$nom] ?? 0) + 1;
+        $validated = $request->validate([
+            'note_spectateur' => ['required', 'integer', 'min:1', 'max:5'],
+            'avis_spectateur' => ['required', 'string', 'min:5', 'max:1000'],
+        ]);
+
+        $compte = $this->getCurrentCompte();
+        if (! $compte) {
+            return redirect()->route('connexion')->with('erreur', 'Connecte-toi pour publier un avis.');
         }
-        return view('cinemas', ['cinemas' => $cinemas, 'departements' => $departements]);
+
+        $this->avisDAO->create(
+            $film->id_film,
+            $compte->id_compte,
+            (int) $validated['note_spectateur'],
+            $validated['avis_spectateur']
+        );
+
+        return redirect()->route('film', $film->id_film)->with('succes', 'Ton avis a bien été enregistré !');
     }
 
-    public function seances(?int $id = null)
+    public function offres(): View
     {
-        $cinemas = $this->getCinemas();
-        $cinema = $cinemas[($id ?? 9) - 1] ?? abort(404);
-        $films = $this->getFilms();
-        $programme = [
-            ['film' => $films[0], 'versions' => ['VF' => [$this->creerSeance(1, '14:00', 3, 118), $this->creerSeance(2, '17:15', 3, 64), $this->creerSeance(3, '20:30', 3, 42), $this->creerSeance(4, '22:50', 1, 6)],
-                'VOSTFR' => [$this->creerSeance(5, '21:00', 5, 0)]]],
-            ['film' => $films[1], 'versions' => ['VF' => [$this->creerSeance(6, '17:00', 2, 86), $this->creerSeance(7, '20:30', 1, 12)],
-                'VOSTFR' => [$this->creerSeance(8, '19:15', 4, 55)]]],
-            ['film' => $films[2], 'versions' => ['VF' => [$this->creerSeance(9, '15:30', 6, 92), $this->creerSeance(10, '18:10', 6, 71), $this->creerSeance(11, '20:45', 6, 30)]]],
-            ['film' => $films[5], 'versions' => ['VF' => [$this->creerSeance(12, '16:00', 7, 140), $this->creerSeance(13, '19:30', 7, 88)],
-                'VOSTFR' => [$this->creerSeance(14, '22:00', 7, 120)]]],
+        $offres = $this->offreDAO->findAll()->map(fn ($o): array => [
+            'idOff' => $o->id_offre,
+            'libelleOff' => $o->libelle_offre,
+            'conditionOff' => $o->condition_offre ?: 'Valable dans tous nos cinémas',
+            'prix' => (float) $o->tarif,
+            'defaut' => 0,
+        ])->all();
+
+        return view('offres', ['offres' => $offres]);
+    }
+
+    public function reservation(string $id): View
+    {
+        $seanceModel = $this->seanceDAO->findByIdWithDetails($id) ?? abort(404);
+        $filmModel = $seanceModel->film ?? abort(404);
+        $cinemaModel = $seanceModel->salle?->cinema;
+        [$c1, $c2] = $filmModel->couleursAffiche();
+
+        $seance = [
+            'idSea' => $seanceModel->id_seance,
+            'idCin' => $cinemaModel?->id_cinema ?? 'cin-0001',
+            'titreFil' => $filmModel->titre_film,
+            'dureeFil' => $filmModel->dureeFormatee(),
+            'c1' => $c1,
+            'c2' => $c2,
+            'dateSea' => $seanceModel->date_seance ? $this->formatDateFr($seanceModel->date_seance) : '',
+            'heureSea' => $seanceModel->heure_seance,
+            'langue' => $seanceModel->version ?: 'VF',
+            'nomCin' => $cinemaModel?->nom_cinema ?? 'CineForAll',
+            'numeroSal' => $seanceModel->salle?->numero_salle ?? 'Salle 1',
+            'placesDisponiblesSea' => $seanceModel->nbr_places_disponibles,
         ];
-        return view('seances', ['cinema' => $cinema, 'cinemas' => $cinemas, 'jours' => $this->getJours(), 'programme' => $programme]);
+
+        $offres = $this->offreDAO->findAll()->map(fn ($o): array => [
+            'idOff' => $o->id_offre,
+            'libelleOff' => $o->libelle_offre,
+            'conditionOff' => $o->condition_offre ?: 'Valable dans tous nos cinémas',
+            'prix' => (float) $o->tarif,
+            'defaut' => 0,
+        ])->all();
+
+        return view('reservation', ['seance' => $seance, 'offres' => $offres]);
     }
 
-    public function catalogue()
+    public function commandeRecap(Request $request): View|RedirectResponse
     {
-        return view('catalogue', ['films' => $this->getFilms()]);
+        if ($request->isMethod('post')) {
+            $idSeance = (string) $request->input('id_seance', '');
+            $places = (array) $request->input('places', []);
+            $request->session()->put('commande_en_cours', [
+                'id_seance' => $idSeance,
+                'places' => $places,
+            ]);
+        }
+
+        $commande = $this->buildCommandeFromSession($request);
+        if (! $commande) {
+            return redirect()->route('seances')->with('erreur', 'Sélectionne d’abord une séance et tes places.');
+        }
+
+        return view('commande', ['commande' => $commande]);
     }
 
-    public function film(int $id)
+    public function confirmation(Request $request): View|RedirectResponse
     {
-        $film = $this->getFilms()[$id - 1] ?? abort(404);
-        $film += [
-            'dateSortieFil' => '18 décembre 2026', 'nationaliteFil' => 'Américaine', 'langueFil' => 'VF · VOSTFR',
-            'synopsisFil' => 'Synopsis du film : quelques lignes qui résument l’histoire sans en dévoiler la fin.',
-            'realisateur' => ['initiales' => 'DV', 'nom' => 'Prénom Nom', 'bio' => 'Né en 1967 · Prochaine sortie : titre à venir (2028)'],
-            'acteurs' => [
-                ['initiales' => 'TC', 'nom' => 'Acteur Un', 'role' => 'Rôle Un', 'c1' => '#7a3a8a', 'c2' => '#e8a84a'],
-                ['initiales' => 'Z', 'nom' => 'Acteur Deux', 'role' => 'Rôle Deux', 'c1' => '#3a5a3a', 'c2' => '#e8a84a'],
-                ['initiales' => 'RP', 'nom' => 'Acteur Trois', 'role' => 'Rôle Trois', 'c1' => '#8a3a1a', 'c2' => '#d8a84a'],
-                ['initiales' => 'FP', 'nom' => 'Acteur Quatre', 'role' => 'Rôle Quatre', 'c1' => '#2a6a4a', 'c2' => '#c85a2a'],
-            ],
-        ];
-        $versions = [
-            'VF' => [$this->creerSeance(1, '14:00', 3, 118), $this->creerSeance(2, '17:15', 3, 64), $this->creerSeance(3, '20:30', 1, 12), $this->creerSeance(4, '22:45', 3, 6)],
-            'VOSTFR' => [$this->creerSeance(5, '19:00', 2, 38), $this->creerSeance(6, '21:45', 2, 55)],
-        ];
-        $avis = [
-            ['initiales' => 'LM', 'nom' => 'Lucas M.', 'dateAvi' => '3 novembre 2026', 'noteAvi' => '4,5', 'avisAvi' => 'Texte de l’avis du spectateur.'],
-            ['initiales' => 'IM', 'nom' => 'Inès D.', 'dateAvi' => '30 octobre 2026', 'noteAvi' => '3', 'avisAvi' => 'Texte de l’avis du spectateur.'],
-            ['initiales' => 'KB', 'nom' => 'Karim B.', 'dateAvi' => '28 octobre 2026', 'noteAvi' => '5', 'avisAvi' => 'Texte de l’avis du spectateur.'],
-        ];
-        return view('film', ['film' => $film, 'jours' => $this->getJours(), 'versions' => $versions, 'avis' => $avis]);
+        $commande = $this->buildCommandeFromSession($request);
+        if (! $commande) {
+            return redirect()->route('seances');
+        }
+
+        if ($request->isMethod('post')) {
+            $compte = $this->getCurrentCompte() ?? $this->compteDAO->findDefaultCompte();
+            $paiementMap = [
+                'carte' => 'Carte bancaire',
+                'paypal' => 'PayPal',
+                'applepay' => 'Apple Pay',
+            ];
+            $moyenPaiement = $paiementMap[$request->input('paiement', 'carte')] ?? 'Carte bancaire';
+
+            if ($compte) {
+                try {
+                    $reservation = $this->reservationDAO->createReservation(
+                        $compte->id_compte,
+                        $commande['idSea'],
+                        $commande['primaryOffreId'],
+                        $commande['totalPlaces'],
+                        $moyenPaiement
+                    );
+
+                    $commande['idRes'] = $reservation->reference_reservation;
+                    $request->session()->put('derniere_commande', $commande);
+                    $request->session()->forget('commande_en_cours');
+                } catch (RuntimeException $e) {
+                    return redirect()->route('reservation', $commande['idSea'])
+                        ->with('erreur', $e->getMessage());
+                }
+            }
+        } elseif ($request->session()->has('derniere_commande')) {
+            $commande = $request->session()->get('derniere_commande');
+        }
+
+        return view('confirmation', ['commande' => $commande]);
     }
 
-    public function offres()
-    {
-        return view('offres', ['offres' => $this->getOffres()]);
-    }
-
-    public function reservation(int $id)
-    {
-        $f = $this->getFilms()[0];
-        $seance = ['idSea' => $id, 'idCin' => 9, 'titreFil' => $f['titreFil'], 'dureeFil' => $f['dureeFil'], 'c1' => $f['c1'], 'c2' => $f['c2'],
-            'dateSea' => 'Lundi 10 novembre 2026', 'heureSea' => '20:30', 'langue' => 'VF',
-            'nomCin' => 'CineForAll Lyon Part-Dieu', 'numeroSal' => 1, 'placesDisponiblesSea' => 12];
-        return view('reservation', ['seance' => $seance, 'offres' => $this->getOffres(), 'connecte' => true]);
-    }
-
-    public function commandeRecap()
-    {
-        return view('commande', ['commande' => $this->getCommande(), 'connecte' => true]);
-    }
-
-    public function confirmation()
-    {
-        return view('confirmation', ['commande' => $this->getCommande(), 'connecte' => true]);
-    }
-
-    public function connexion()
+    public function connexion(): View
     {
         return view('connexion');
     }
 
-    public function inscription()
+    public function traiterConnexion(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'mailCom' => ['required', 'email'],
+            'mdpCom' => ['required', 'string'],
+        ]);
+
+        $compte = $this->compteDAO->authenticate($validated['mailCom'], $validated['mdpCom']);
+        if (! $compte) {
+            return back()->withInput()->withErrors([
+                'mailCom' => 'Identifiants incorrects. (Comptes de test : lea.dupont@email.fr / password ou admin.maxime@cineforall.fr / admin123)',
+            ]);
+        }
+
+        $request->session()->put('compte_id', $compte->id_compte);
+        $request->session()->put('is_admin', $this->compteDAO->isAdmin($compte->id_compte));
+
+        return redirect()->route('compte')->with('succes', 'Bienvenue '.$compte->pre_client.' !');
+    }
+
+    public function inscription(): View
     {
         return view('inscription');
     }
 
-    public function compte()
+    public function traiterInscription(Request $request): RedirectResponse
     {
-        $compte = ['prenom' => 'Léa', 'nom' => 'Dupont', 'mail' => 'lea.dupont@email.fr', 'portable' => '06 00 00 00 00', 'adresse' => '12 rue de la République, 69003 Lyon'];
-        $reservations = [
-            ['idRes' => 1024, 'titreFil' => 'Dune : Troisième partie', 'nomCin' => 'CineForAll Lyon Part-Dieu', 'dateSea' => '10/11/2026', 'heureSea' => '20:30', 'places' => 2, 'avenir' => true],
-            ['idRes' => 1011, 'titreFil' => 'I Play Rocky', 'nomCin' => 'CineForAll Grenoble Europole', 'dateSea' => '02/11/2026', 'heureSea' => '17:30', 'places' => 1, 'avenir' => false],
+        $validated = $request->validate([
+            'nomCli' => ['required', 'string', 'max:255'],
+            'preCli' => ['required', 'string', 'max:255'],
+            'mailCom' => ['required', 'email', 'max:255', 'unique:compte,mail_compte'],
+            'mdpCom' => ['required', 'string', 'min:6', 'confirmed'],
+            'dateNaissanceCli' => ['nullable', 'date'],
+            'portableCli' => ['nullable', 'string', 'max:30'],
+            'adresseCli' => ['nullable', 'string', 'max:255'],
+            'cpCli' => ['nullable', 'string', 'max:10'],
+            'villeCli' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $compte = $this->compteDAO->register([
+            'nom_client' => $validated['nomCli'],
+            'pre_client' => $validated['preCli'],
+            'mail_compte' => $validated['mailCom'],
+            'mdp_compte' => $validated['mdpCom'],
+            'date_naissance_client' => $validated['dateNaissanceCli'] ?? null,
+            'portable_client' => $validated['portableCli'] ?? null,
+            'adresse_client' => $validated['adresseCli'] ?? null,
+            'cp_client' => $validated['cpCli'] ?? null,
+            'ville_client' => $validated['villeCli'] ?? null,
+            'actualites' => $request->boolean('actualitesCom'),
+        ]);
+
+        $request->session()->put('compte_id', $compte->id_compte);
+        $request->session()->put('is_admin', false);
+
+        return redirect()->route('compte')->with('succes', 'Ton compte a bien été créé !');
+    }
+
+    public function deconnexion(Request $request): RedirectResponse
+    {
+        $request->session()->forget(['compte_id', 'is_admin', 'commande_en_cours']);
+
+        return redirect()->route('accueil')->with('succes', 'Tu es bien déconnecté.');
+    }
+
+    public function compte(): View
+    {
+        $compteModel = $this->getCurrentCompte() ?? $this->compteDAO->findDefaultCompte() ?? abort(404);
+        $reservationsModels = $this->reservationDAO->findByCompte($compteModel->id_compte);
+
+        $adresseParts = array_filter([
+            $compteModel->adresse_client,
+            trim(($compteModel->cp_client ?? '').' '.($compteModel->ville_client ?? '')),
+        ]);
+
+        $compte = [
+            'initiales' => $compteModel->initiales(),
+            'prenom' => $compteModel->pre_client,
+            'nom' => $compteModel->nom_client,
+            'mail' => $compteModel->mail_compte,
+            'portable' => $compteModel->portable_client ?: 'Non renseigné',
+            'adresse' => $adresseParts !== [] ? implode(', ', $adresseParts) : 'Non renseignée',
+            'isAdmin' => $compteModel->admin !== null,
         ];
-        return view('compte', ['compte' => $compte, 'reservations' => $reservations, 'connecte' => true]);
+
+        $reservations = $reservationsModels->map(function ($r): array {
+            $seance = $r->seance;
+            $dateSeance = $seance?->date_seance;
+
+            return [
+                'idRes' => $r->reference_reservation,
+                'titreFil' => $seance?->film?->titre_film ?? 'Film',
+                'nomCin' => $seance?->salle?->cinema?->nom_cinema ?? 'Cinéma',
+                'dateSea' => $dateSeance ? $dateSeance->format('d/m/Y') : '',
+                'heureSea' => $seance?->heure_seance ?? '',
+                'places' => $r->nbr_places_reservation,
+                'statut' => $r->statut,
+                'avenir' => $dateSeance ? $dateSeance->isFuture() || $dateSeance->isToday() : false,
+            ];
+        })->all();
+
+        return view('compte', [
+            'compte' => $compte,
+            'reservations' => $reservations,
+            'connecte' => true,
+        ]);
     }
 
-    public function adminFilms()
+    // ==================== ADMINISTRATION ====================
+
+    public function adminFilms(Request $request): View
     {
-        $films = array_map(fn ($f) => $f + ['dateSortieFil' => '18/12/2026', 'publie' => true], array_slice($this->getFilms(), 0, 5));
-        $films[4]['publie'] = false;
-        return view('admin.films', ['films' => $films, 'admin' => true]);
+        $filters = [
+            'q' => $request->query('q'),
+            'genre' => $request->query('genre'),
+            'statut' => $request->query('statut'),
+        ];
+
+        $films = $this->filmDAO->findAllForAdmin($filters)->map(fn (Film $f): array => [
+            'idFil' => $f->id_film,
+            'titreFil' => $f->titre_film,
+            'genreFil' => $f->genre ?: '–',
+            'dureeFil' => $f->dureeFormatee(),
+            'dateSortieFil' => $f->date_sortie ? $f->date_sortie->format('d/m/Y') : '–',
+            'publie' => $f->publie,
+        ])->all();
+
+        return view('admin.films', [
+            'films' => $films,
+            'genres' => $this->filmDAO->getFilterOptions()['genres'],
+            'filters' => $filters,
+            'admin' => true,
+        ]);
     }
 
-    public function adminFilmForm(?int $id = null)
+    public function adminFilmForm(?string $id = null): View
     {
-        $f = null;
+        $f = [];
         if ($id !== null) {
-            $f = ($this->getFilms()[$id - 1] ?? abort(404)) + [
-                    'dateSortieIso' => '2026-12-18', 'nationaliteFil' => 'Américaine', 'langueFil' => 'VF · VOSTFR',
-                    'realisateur' => 'Prénom Nom', 'acteurs' => ['Acteur Un', 'Acteur Deux', 'Acteur Trois'],
-                    'synopsisFil' => 'Synopsis actuel du film (texte existant pré-rempli).',
+            $filmModel = $this->filmDAO->findByIdWithDetails($id) ?? abort(404);
+            $real = $filmModel->realisateurs->first();
+            $f = [
+                'idFil' => $filmModel->id_film,
+                'titreFil' => $filmModel->titre_film,
+                'dateSortieIso' => $filmModel->date_sortie ? $filmModel->date_sortie->format('Y-m-d') : '',
+                'dureeFil' => $filmModel->dureeFormatee(),
+                'genreFil' => $filmModel->genre,
+                'nationaliteFil' => $filmModel->nationalite,
+                'restrictionFil' => $filmModel->restriction,
+                'langueFil' => $filmModel->langue_film,
+                'realisateur' => $real ? $real->nomComplet() : '',
+                'acteurs' => $filmModel->acteurs->map(fn ($a): string => $a->nomComplet())->all(),
+                'synopsisFil' => $filmModel->synopsis,
+                'publie' => $filmModel->publie,
+            ];
+        }
+
+        return view('admin.film-form', [
+            'f' => $f,
+            'modifier' => $id !== null,
+            'admin' => true,
+        ]);
+    }
+
+    public function adminFilmStore(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'titreFil' => ['required', 'string', 'max:255'],
+            'dateSortieFil' => ['nullable', 'date'],
+            'dureeFil' => ['required', 'string', 'max:20'],
+            'genreFil' => ['nullable', 'string', 'max:255'],
+            'nationaliteFil' => ['nullable', 'string', 'max:255'],
+            'restrictionFil' => ['nullable', 'string', 'max:100'],
+            'langueFil' => ['nullable', 'string', 'max:100'],
+            'realisateur' => ['nullable', 'string', 'max:255'],
+            'acteurs' => ['nullable', 'string', 'max:500'],
+            'synopsisFil' => ['nullable', 'string'],
+        ]);
+
+        $this->filmDAO->create([
+            'titre_film' => $validated['titreFil'],
+            'date_sortie' => $validated['dateSortieFil'] ?? null,
+            'duree' => $this->parseDurationInput($validated['dureeFil']),
+            'genre' => $validated['genreFil'] ?? null,
+            'nationalite' => $validated['nationaliteFil'] ?? null,
+            'restriction' => $validated['restrictionFil'] ?? 'Tous publics',
+            'langue_film' => $validated['langueFil'] ?? 'VF / VOSTFR',
+            'realisateur_nom' => $validated['realisateur'] ?? null,
+            'acteurs_noms' => $validated['acteurs'] ?? null,
+            'synopsis' => $validated['synopsisFil'] ?? null,
+            'publie' => true,
+        ]);
+
+        return redirect()->route('admin.films')->with('succes', 'Le film a bien été ajouté.');
+    }
+
+    public function adminFilmUpdate(Request $request, string $id): RedirectResponse
+    {
+        $film = $this->filmDAO->findById($id) ?? abort(404);
+
+        $validated = $request->validate([
+            'titreFil' => ['required', 'string', 'max:255'],
+            'dateSortieFil' => ['nullable', 'date'],
+            'dureeFil' => ['required', 'string', 'max:20'],
+            'genreFil' => ['nullable', 'string', 'max:255'],
+            'nationaliteFil' => ['nullable', 'string', 'max:255'],
+            'restrictionFil' => ['nullable', 'string', 'max:100'],
+            'langueFil' => ['nullable', 'string', 'max:100'],
+            'realisateur' => ['nullable', 'string', 'max:255'],
+            'acteurs' => ['nullable', 'string', 'max:500'],
+            'synopsisFil' => ['nullable', 'string'],
+        ]);
+
+        $this->filmDAO->update($film, [
+            'titre_film' => $validated['titreFil'],
+            'date_sortie' => $validated['dateSortieFil'] ?? null,
+            'duree' => $this->parseDurationInput($validated['dureeFil']),
+            'genre' => $validated['genreFil'] ?? null,
+            'nationalite' => $validated['nationaliteFil'] ?? null,
+            'restriction' => $validated['restrictionFil'] ?? 'Tous publics',
+            'langue_film' => $validated['langueFil'] ?? 'VF / VOSTFR',
+            'realisateur_nom' => $validated['realisateur'] ?? null,
+            'acteurs_noms' => $validated['acteurs'] ?? null,
+            'synopsis' => $validated['synopsisFil'] ?? null,
+        ]);
+
+        return redirect()->route('admin.films')->with('succes', 'Le film a bien été mis à jour.');
+    }
+
+    public function adminFilmDelete(string $id): RedirectResponse
+    {
+        $this->filmDAO->delete($id);
+
+        return redirect()->route('admin.films')->with('succes', 'Le film a bien été supprimé.');
+    }
+
+    public function adminCinemas(Request $request): View
+    {
+        $filters = [
+            'q' => $request->query('q'),
+            'departement' => $request->query('departement'),
+            'statut' => $request->query('statut'),
+            'tri' => 'reseau',
+        ];
+
+        $paginator = $this->cinemaDAO->searchAndPaginate($filters, 20);
+        $cinemas = collect($paginator->items())
+            ->map(fn (Cinema $c): array => $this->formatCinemaCard($c))
+            ->all();
+
+        return view('admin.cinemas', [
+            'cinemas' => $cinemas,
+            'paginator' => $paginator,
+            'departements' => $this->cinemaDAO->getTopDepartements(20),
+            'filters' => $filters,
+            'admin' => true,
+        ]);
+    }
+
+    public function adminCinemaForm(?string $id = null): View
+    {
+        $c = [
+            'idCin' => '',
+            'nomCin' => '',
+            'rueCin' => '',
+            'codePostalCin' => '',
+            'villeCin' => '',
+            'telCin' => '',
+            'accessibiliteCin' => 'Accessible PMR',
+            'ouvertureCin' => '10:00',
+            'fermetureCin' => '23:00',
+            'ouvertCin' => true,
+            'presentationCin' => '',
+        ];
+        $salles = [['idSal' => '1', 'numeroSal' => 'Salle 1', 'capaciteSal' => 150]];
+
+        if ($id !== null) {
+            $cinemaModel = $this->cinemaDAO->findById($id) ?? abort(404);
+            $c = $this->formatCinemaCard($cinemaModel);
+            $salles = $cinemaModel->salles->map(fn ($s): array => [
+                'idSal' => $s->id_salle,
+                'numeroSal' => $s->numero_salle,
+                'capaciteSal' => $s->nbr_places,
+            ])->all();
+
+            if ($salles === []) {
+                $salles = [['idSal' => '1', 'numeroSal' => 'Salle 1', 'capaciteSal' => 150]];
+            }
+        }
+
+        return view('admin.cinema-form', [
+            'c' => $c,
+            'salles' => $salles,
+            'modifier' => $id !== null,
+            'admin' => true,
+        ]);
+    }
+
+    public function adminCinemaStore(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'nomCin' => ['required', 'string', 'max:255'],
+            'villeCin' => ['required', 'string', 'max:255'],
+            'rueCin' => ['nullable', 'string', 'max:255'],
+            'codePostalCin' => ['nullable', 'string', 'max:10'],
+            'telCin' => ['nullable', 'string', 'max:30'],
+            'accessibiliteCin' => ['nullable', 'string', 'max:255'],
+            'heureOuvertureCin' => ['nullable', 'string', 'max:10'],
+            'heureFermetureCin' => ['nullable', 'string', 'max:10'],
+            'presentationCin' => ['nullable', 'string'],
+        ]);
+
+        $this->cinemaDAO->create([
+            'nom_cinema' => $validated['nomCin'],
+            'ville_cinema' => $validated['villeCin'],
+            'rue_cinema' => $validated['rueCin'] ?? null,
+            'code_postal' => $validated['codePostalCin'] ?? '',
+            'tel_cinema' => $validated['telCin'] ?? null,
+            'accessibilite' => $validated['accessibiliteCin'] ?? 'Accessible PMR',
+            'heure_ouverture' => $validated['heureOuvertureCin'] ?? '10:00',
+            'heure_fermeture' => $validated['heureFermetureCin'] ?? '23:00',
+            'ouvert_ferme' => $request->boolean('ouvertFermeCin'),
+            'presentation_cinema' => $validated['presentationCin'] ?? null,
+        ], (array) $request->input('capaciteSal', [150]));
+
+        return redirect()->route('admin.cinemas')->with('succes', 'Le cinéma a bien été créé.');
+    }
+
+    public function adminCinemaUpdate(Request $request, string $id): RedirectResponse
+    {
+        $cinema = $this->cinemaDAO->findById($id) ?? abort(404);
+
+        $validated = $request->validate([
+            'nomCin' => ['required', 'string', 'max:255'],
+            'villeCin' => ['required', 'string', 'max:255'],
+            'rueCin' => ['nullable', 'string', 'max:255'],
+            'codePostalCin' => ['nullable', 'string', 'max:10'],
+            'telCin' => ['nullable', 'string', 'max:30'],
+            'accessibiliteCin' => ['nullable', 'string', 'max:255'],
+            'heureOuvertureCin' => ['nullable', 'string', 'max:10'],
+            'heureFermetureCin' => ['nullable', 'string', 'max:10'],
+            'presentationCin' => ['nullable', 'string'],
+        ]);
+
+        $this->cinemaDAO->update($cinema, [
+            'nom_cinema' => $validated['nomCin'],
+            'ville_cinema' => $validated['villeCin'],
+            'rue_cinema' => $validated['rueCin'] ?? null,
+            'code_postal' => $validated['codePostalCin'] ?? '',
+            'tel_cinema' => $validated['telCin'] ?? null,
+            'accessibilite' => $validated['accessibiliteCin'] ?? 'Accessible PMR',
+            'heure_ouverture' => $validated['heureOuvertureCin'] ?? '10:00',
+            'heure_fermeture' => $validated['heureFermetureCin'] ?? '23:00',
+            'ouvert_ferme' => $request->boolean('ouvertFermeCin'),
+            'presentation_cinema' => $validated['presentationCin'] ?? null,
+        ], (array) $request->input('capaciteSal', []));
+
+        return redirect()->route('admin.cinemas')->with('succes', 'Le cinéma a bien été mis à jour.');
+    }
+
+    public function adminCinemaDelete(string $id): RedirectResponse
+    {
+        $this->cinemaDAO->delete($id);
+
+        return redirect()->route('admin.cinemas')->with('succes', 'Le cinéma a bien été supprimé.');
+    }
+
+    // ==================== HELPERS DE FORMATAGE ====================
+
+    private function getCurrentCompte(): ?Compte
+    {
+        $compteId = session('compte_id');
+        if (is_string($compteId) && $compteId !== '') {
+            return $this->compteDAO->findById($compteId);
+        }
+
+        return null;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function formatFilmCard(Film $film): array
+    {
+        [$c1, $c2] = $film->couleursAffiche();
+
+        return [
+            'idFil' => $film->id_film,
+            'titreFil' => $film->titre_film,
+            'afficheFil' => $film->affiche_film,
+            'genreFil' => $film->genre ?: 'Film',
+            'dureeFil' => $film->dureeFormatee(),
+            'restrictionFil' => $film->restriction ?: 'Tous publics',
+            'c1' => $c1,
+            'c2' => $c2,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function formatCinemaCard(Cinema $cinema): array
+    {
+        return [
+            'idCin' => $cinema->id_cinema,
+            'nomCin' => $cinema->nom_cinema,
+            'villeCin' => $cinema->ville_cinema,
+            'depCin' => $cinema->departementLabel(),
+            'rueCin' => $cinema->rue_cinema ?: 'Adresse non précisée',
+            'codePostalCin' => $cinema->code_postal,
+            'nbSallesCin' => $cinema->nombre_salles,
+            'accessibiliteCin' => $cinema->accessibilite ?: 'Accessible PMR',
+            'horairesCin' => $cinema->horairesFormates(),
+            'ouvertureCin' => $cinema->heure_ouverture ?: '10:00',
+            'fermetureCin' => $cinema->heure_fermeture ?: '23:00',
+            'ouvertCin' => (bool) $cinema->ouvert_ferme,
+            'telCin' => $cinema->tel_cinema ?: '',
+            'presentationCin' => $cinema->presentation_cinema ?: '',
+            'c1' => '#6a6a77',
+            'c2' => '#2c2c34',
+        ];
+    }
+
+    /**
+     * @param  list<string>  $dates
+     * @return list<array{0: string, 1: string, 2: string}>
+     */
+    private function formatJours(array $dates): array
+    {
+        $joursNoms = ['DIM', 'LUN', 'MAR', 'MER', 'JEU', 'VEN', 'SAM'];
+        $result = [];
+
+        foreach ($dates as $iso) {
+            $carbon = Carbon::parse($iso);
+            $result[] = [$joursNoms[$carbon->dayOfWeek], $carbon->format('d'), $iso];
+        }
+
+        return $result;
+    }
+
+    private function formatDateFr(Carbon $date): string
+    {
+        $mois = [
+            1 => 'janvier', 2 => 'février', 3 => 'mars', 4 => 'avril',
+            5 => 'mai', 6 => 'juin', 7 => 'juillet', 8 => 'août',
+            9 => 'septembre', 10 => 'octobre', 11 => 'novembre', 12 => 'décembre',
+        ];
+
+        return $date->day.' '.($mois[$date->month] ?? '').' '.$date->year;
+    }
+
+    /**
+     * @return ?array<string, mixed>
+     */
+    private function buildCommandeFromSession(Request $request): ?array
+    {
+        $sessionData = $request->session()->get('commande_en_cours');
+        $idSeance = $sessionData['id_seance'] ?? null;
+
+        $seanceModel = is_string($idSeance) && $idSeance !== ''
+            ? $this->seanceDAO->findByIdWithDetails($idSeance)
+            : Seance::query()->with(['film', 'salle.cinema'])->first();
+
+        if (! $seanceModel || ! $seanceModel->film) {
+            return null;
+        }
+
+        $places = (array) ($sessionData['places'] ?? []);
+        $offres = $this->offreDAO->findAll();
+
+        $lignes = [];
+        $total = 0.0;
+        $totalPlaces = 0;
+        $primaryOffreId = $offres->first()?->id_offre ?? 'off-0001';
+
+        foreach ($offres as $offre) {
+            $q = (int) ($places[$offre->id_offre] ?? 0);
+            if ($q > 0) {
+                if ($totalPlaces === 0) {
+                    $primaryOffreId = $offre->id_offre;
+                }
+                $sousTotal = $q * (float) $offre->tarif;
+                $lignes[] = [
+                    'quantite' => $q,
+                    'libelleOff' => $offre->libelle_offre,
+                    'montant' => number_format($sousTotal, 2, ',', ' '),
                 ];
+                $total += $sousTotal;
+                $totalPlaces += $q;
+            }
         }
-        return view('admin.film-form', ['f' => $f ?? [], 'modifier' => $id !== null, 'admin' => true]);
+
+        if ($totalPlaces === 0 && $offres->isNotEmpty()) {
+            $first = $offres->first();
+            $primaryOffreId = $first->id_offre;
+            $total = (float) $first->tarif;
+            $totalPlaces = 1;
+            $lignes[] = [
+                'quantite' => 1,
+                'libelleOff' => $first->libelle_offre,
+                'montant' => number_format($total, 2, ',', ' '),
+            ];
+        }
+
+        [$c1, $c2] = $seanceModel->film->couleursAffiche();
+
+        return [
+            'idRes' => 'EN-ATTENTE',
+            'idSea' => $seanceModel->id_seance,
+            'primaryOffreId' => $primaryOffreId,
+            'totalPlaces' => $totalPlaces,
+            'titreFil' => $seanceModel->film->titre_film,
+            'c1' => $c1,
+            'c2' => $c2,
+            'nomCin' => $seanceModel->salle?->cinema?->nom_cinema ?? 'CineForAll',
+            'numeroSal' => $seanceModel->salle?->numero_salle ?? 'Salle 1',
+            'dateSea' => $seanceModel->date_seance ? $this->formatDateFr($seanceModel->date_seance) : '',
+            'heureSea' => $seanceModel->heure_seance,
+            'langue' => $seanceModel->version ?: 'VF',
+            'lignes' => $lignes,
+            'total' => number_format($total, 2, ',', ' '),
+        ];
     }
 
-    public function adminCinemas()
+    private function parseDurationInput(string $raw): int
     {
-        return view('admin.cinemas', ['cinemas' => array_slice($this->getCinemas(), 0, 6), 'admin' => true]);
-    }
-
-    public function adminCinemaForm(int $id)
-    {
-        $c = $this->getCinemas()[$id - 1] ?? abort(404);
-        $salles = [];
-        foreach ([240, 180, 160, 120] as $i => $cap) {
-            $salles[] = ['numeroSal' => $i + 1, 'capaciteSal' => $cap];
+        $raw = trim($raw);
+        if (preg_match('/^(\d+)\s*h\s*(\d{0,2})$/i', $raw, $m)) {
+            return ((int) $m[1] * 60) + (int) ($m[2] ?: 0);
         }
-        return view('admin.cinema-form', ['c' => $c, 'salles' => $salles, 'admin' => true]);
+
+        $minutes = (int) preg_replace('/\D+/', '', $raw);
+
+        return $minutes > 0 ? $minutes : 120;
     }
 }

@@ -9,7 +9,9 @@
     <div class="fiche-infos">
       <nav class="ariane" aria-label="Fil d’Ariane"><a href="{{ route('catalogue') }}">Films</a> › <span>{{ $film['titreFil'] }}</span></nav>
       <div class="puces">
-        @foreach (explode(', ', $film['genreFil']) as $g)<span class="etiquette etiquette-sombre">{{ $g }}</span>@endforeach
+        @foreach (preg_split('/\s*[\/,]\s*/', $film['genreFil']) ?: [] as $g)
+          <span class="etiquette etiquette-sombre">{{ $g }}</span>
+        @endforeach
         <span class="etiquette etiquette-rouge">{{ $film['restrictionFil'] }}</span>
       </div>
       <h1>{{ $film['titreFil'] }}</h1>
@@ -19,11 +21,11 @@
         <div><small>Nationalité</small><strong>{{ $film['nationaliteFil'] }}</strong></div>
         <div><small>Langue</small><strong>{{ $film['langueFil'] }}</strong></div>
       </div>
-      <div class="fiche-note"><span class="etoiles" aria-hidden="true">★★★★★</span><strong>4,6 / 5</strong><span>· 1 248 avis</span></div>
+      <div class="fiche-note"><span class="etoiles" aria-hidden="true">★★★★★</span><strong>{{ $moyenneNote }} / 5</strong><span>· {{ $nbAvis }} avis</span></div>
       <p class="fiche-synopsis">{{ $film['synopsisFil'] }}</p>
       <div class="fiche-boutons">
         <a class="bouton bouton-blanc" href="#seances">Réserver une séance</a>
-        <a class="bouton bouton-contour" href="#">Voir la bande-annonce</a>
+        <a class="bouton bouton-contour" href="#avis">Voir les avis</a>
       </div>
     </div>
   </div>
@@ -32,23 +34,39 @@
 <section class="section" id="seances">
   <div class="conteneur seances-bloc">
     <h2>Séances</h2>
-    <div class="seances-filtres">
-      <div class="champ"><label class="sr-only" for="cinema">Cinéma</label><select id="cinema"><option>CineForAll Lyon Part-Dieu</option><option>CineForAll Grenoble Europole</option></select></div>
-    </div>
-    <div class="jours">
-      @foreach ($jours as $i => $j)<a class="jour @if($i === 0) actif @endif" href="#">{{ $j[0] }}<strong>{{ $j[1] }}</strong></a>@endforeach
-    </div>
-    @foreach ($versions as $version => $seances)
+    @if (!empty($cinemasDisponibles))
+      <div class="seances-filtres">
+        <div class="champ"><label class="sr-only" for="cinema">Cinéma</label>
+          <select id="cinema" onchange="window.location.href=this.value">
+            <option value="{{ route('film', $film['idFil']) }}" @selected(empty($selectedCinema))>Tous les cinémas</option>
+            @foreach ($cinemasDisponibles as $cId => $cNom)
+              <option value="{{ route('film', ['id' => $film['idFil'], 'cinema' => $cId]) }}" @selected($selectedCinema === $cId)>{{ $cNom }}</option>
+            @endforeach
+          </select>
+        </div>
+      </div>
+    @endif
+    @if (!empty($jours))
+      <div class="jours">
+        <a class="jour @if(empty($selectedDate)) actif @endif" href="{{ route('film', array_filter(['id' => $film['idFil'], 'cinema' => $selectedCinema])) }}">TOUS<strong>★</strong></a>
+        @foreach ($jours as $j)
+          <a class="jour @if($selectedDate === $j[2]) actif @endif" href="{{ route('film', array_filter(['id' => $film['idFil'], 'cinema' => $selectedCinema, 'date' => $j[2]])) }}">{{ $j[0] }}<strong>{{ $j[1] }}</strong></a>
+        @endforeach
+      </div>
+    @endif
+    @forelse ($versions as $version => $seances)
       <div class="version"><span class="gris">{{ $version }}</span>
         <div class="horaires">
           @foreach ($seances as $s)
             <a class="horaire @if($s['places'] < 10) horaire-bientot @endif" href="{{ route('reservation', $s['idSea']) }}">
-              <strong>{{ $s['heureSea'] }}</strong><span>Salle {{ $s['salle'] }} · {{ $s['places'] }} pl.</span>
+              <strong>{{ $s['heureSea'] }}</strong><span>{{ $s['salle'] }} · {{ $s['places'] }} pl.</span>
             </a>
           @endforeach
         </div>
       </div>
-    @endforeach
+    @empty
+      <p class="gris">Aucune séance programmée pour ce film pour le moment.</p>
+    @endforelse
   </div>
 </section>
 
@@ -60,20 +78,25 @@
       <div><small>Réalisateur</small><h3>{{ $film['realisateur']['nom'] }}</h3><p>{{ $film['realisateur']['bio'] }}</p></div>
     </div>
     <div class="acteurs">
-      @foreach ($film['acteurs'] as $a)
+      @forelse ($film['acteurs'] as $a)
         <div class="acteur"><span class="avatar-grand" style="--c1:{{ $a['c1'] }};--c2:{{ $a['c2'] }}">{{ $a['initiales'] }}</span><strong>{{ $a['nom'] }}</strong><span>{{ $a['role'] }}</span></div>
-      @endforeach
+      @empty
+        <p class="gris">Distribution non renseignée.</p>
+      @endforelse
     </div>
   </div>
 </section>
 
-<section class="section">
+<section class="section" id="avis">
   <div class="conteneur">
     <h2 style="margin-bottom:28px">Avis des spectateurs</h2>
+    @if (session('succes'))
+      <p style="margin-bottom:16px;color:#157347;font-weight:600;">{{ session('succes') }}</p>
+    @endif
     <div class="avis-grille">
-      <div class="avis-score"><strong>4,6</strong><span>NOTE</span><small>1 248 avis</small></div>
+      <div class="avis-score"><strong>{{ $moyenneNote }}</strong><span>NOTE</span><small>{{ $nbAvis }} avis</small></div>
       <div class="avis-liste">
-        @foreach ($avis as $a)
+        @forelse ($avis as $a)
           <article class="avis-carte">
             <span class="avatar" aria-hidden="true">{{ $a['initiales'] }}</span>
             <div class="avis-carte-corps">
@@ -81,7 +104,27 @@
               <p>{{ $a['avisAvi'] }}</p>
             </div>
           </article>
-        @endforeach
+        @empty
+          <p class="gris">Aucun avis pour le moment. Sois le premier à donner ton avis !</p>
+        @endforelse
+
+        <form action="{{ route('film.avis', $film['idFil']) }}" method="post" class="carte" style="margin-top:20px;padding:20px;">
+          @csrf
+          <h3 style="margin-bottom:12px;">Laisser un avis</h3>
+          <div class="champ" style="margin-bottom:12px;">
+            <label for="note_spectateur">Note (1 à 5)</label>
+            <select id="note_spectateur" name="note_spectateur" required>
+              @for ($n = 5; $n >= 1; $n--)
+                <option value="{{ $n }}">{{ $n }} / 5</option>
+              @endfor
+            </select>
+          </div>
+          <div class="champ" style="margin-bottom:12px;">
+            <label for="avis_spectateur">Votre avis</label>
+            <textarea id="avis_spectateur" name="avis_spectateur" rows="3" placeholder="Partage ton ressenti sur le film…" required>{{ old('avis_spectateur') }}</textarea>
+          </div>
+          <button class="bouton bouton-plein" type="submit">Publier mon avis</button>
+        </form>
       </div>
     </div>
   </div>

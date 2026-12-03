@@ -15,6 +15,7 @@
 {{-- data-dispo = places restantes dans la salle pour cette séance ; data-max = plafond par commande (à valider avec le client) --}}
 <form class="conteneur mise-page" data-reservation data-dispo="{{ $seance['placesDisponiblesSea'] }}" data-max="10" action="{{ route('commande') }}" method="post">
   @csrf
+  <input type="hidden" name="id_seance" value="{{ $seance['idSea'] }}">
   <div class="colonne">
     <section class="carte">
       <h3>Votre séance</h3>

@@ -15,19 +15,31 @@
     </div>
     <div class="seances-filtres">
       <div class="champ"><label class="sr-only" for="cinema">Changer de cinéma</label>
-        <select id="cinema" name="cinema">@foreach ($cinemas as $c)<option @selected($c['idCin'] === $cinema['idCin'])>{{ $c['nomCin'] }}</option>@endforeach</select></div>
+        <select id="cinema" name="cinema" onchange="window.location.href=this.value">
+          @foreach ($cinemas as $c)
+            <option value="{{ route('cinema.seances', $c['idCin']) }}" @selected($c['idCin'] === $cinema['idCin'])>{{ $c['nomCin'] }} ({{ $c['villeCin'] }})</option>
+          @endforeach
+        </select>
+      </div>
       <div class="jours" role="tablist" aria-label="Jours">
-        @foreach ($jours as $i => $j)
-          <a class="jour @if($i === 0) actif @endif" href="#">{{ $j[0] }}<strong>{{ $j[1] }}</strong></a>
+        <a class="jour @if(empty($selectedDate)) actif @endif" href="{{ route('cinema.seances', array_filter(['id' => $cinema['idCin'], 'version' => $selectedVersion])) }}">TOUS<strong>★</strong></a>
+        @foreach ($jours as $j)
+          <a class="jour @if($selectedDate === $j[2]) actif @endif" href="{{ route('cinema.seances', array_filter(['id' => $cinema['idCin'], 'date' => $j[2], 'version' => $selectedVersion])) }}">{{ $j[0] }}<strong>{{ $j[1] }}</strong></a>
         @endforeach
       </div>
-      <div class="champ"><label class="sr-only" for="version">Version</label><select id="version"><option>Toutes les versions</option><option>VF</option><option>VOSTFR</option></select></div>
+      <div class="champ"><label class="sr-only" for="version">Version</label>
+        <select id="version" onchange="window.location.href=this.value">
+          <option value="{{ route('cinema.seances', array_filter(['id' => $cinema['idCin'], 'date' => $selectedDate])) }}" @selected(empty($selectedVersion))>Toutes les versions</option>
+          <option value="{{ route('cinema.seances', array_filter(['id' => $cinema['idCin'], 'date' => $selectedDate, 'version' => 'VF'])) }}" @selected($selectedVersion === 'VF')>VF</option>
+          <option value="{{ route('cinema.seances', array_filter(['id' => $cinema['idCin'], 'date' => $selectedDate, 'version' => 'VOSTFR'])) }}" @selected($selectedVersion === 'VOSTFR')>VOSTFR</option>
+        </select>
+      </div>
     </div>
   </div>
 </div>
 <section class="liste-films conteneur">
-  <div class="section-tete"><h2>À l’affiche aujourd’hui</h2><span class="gris">{{ count($programme) }} films · lundi 10 novembre 2026</span></div>
-  @foreach ($programme as $p)
+  <div class="section-tete"><h2>Programmation du cinéma</h2><span class="gris">{{ count($programme) }} film(s) programmé(s)</span></div>
+  @forelse ($programme as $p)
     <article class="film-ligne">
       <div class="mini-affiche" style="--c1:{{ $p['film']['c1'] }};--c2:{{ $p['film']['c2'] }}"></div>
       <div class="film-ligne-infos">
@@ -40,10 +52,9 @@
             <span>{{ $version }}</span>
             <div class="horaires">
               @foreach ($seances as $s)
-                {{-- places = capacité de la salle − places déjà réservées pour la séance (calculé côté back) --}}
                 <a class="horaire @if($s['places'] === 0) horaire-complet @elseif($s['places'] < 10) horaire-bientot @endif" href="{{ route('reservation', $s['idSea']) }}">
                   <strong>{{ $s['heureSea'] }}</strong>
-                  <span>Salle {{ $s['salle'] }} · @if($s['places'] === 0) Complet @else {{ $s['places'] }} places @endif</span>
+                  <span>{{ $s['salle'] }} · @if($s['places'] === 0) Complet @else {{ $s['places'] }} places @endif</span>
                 </a>
               @endforeach
             </div>
@@ -51,7 +62,9 @@
         @endforeach
       </div>
     </article>
-  @endforeach
+  @empty
+    <p class="gris">Aucune séance n’est encore programmée pour ce cinéma aux critères sélectionnés. Sélectionne un cinéma du réseau CineForAll (ex. Lyon Part-Dieu ou Grenoble Europole) pour voir les séances disponibles.</p>
+  @endforelse
   <p class="regle-places">Places affichées = capacité de la salle − places déjà réservées pour la séance. « Complet » à 0 place, « Dernières places » sous 10 places.</p>
 </section>
 @endsection

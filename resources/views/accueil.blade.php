@@ -6,16 +6,26 @@
 <section class="hero">
   <div class="conteneur">
     <div class="hero-texte">
-      <span class="etiquette etiquette-rouge">Nouveau · Région Rhône-Alpes</span>
+      <span class="etiquette etiquette-rouge">Réseau national · {{ number_format($totalCinemas ?? count($cinemas), 0, ',', ' ') }} cinémas en France</span>
       <h1>Tes séances ciné, en un clic.</h1>
       <p>Consulte les films à l’affiche, trouve ton cinéma et réserve ta place en quelques secondes. Simple, rapide, intuitif.</p>
       <form class="recherche-seance" action="{{ route('cinemas') }}" method="get">
         <div class="champ"><label for="ville">Ville</label>
-          <select id="ville" name="ville"><option>Lyon</option><option>Grenoble</option><option>Annecy</option></select></div>
+          <select id="ville" name="ville">
+            <option value="">Toutes les villes</option>
+            @foreach ($villes ?? ['Lyon', 'Grenoble', 'Annecy'] as $v)
+              <option value="{{ $v }}">{{ $v }}</option>
+            @endforeach
+          </select>
+        </div>
         <div class="champ"><label for="film">Film</label>
-          <select id="film" name="film"><option>Tous les films</option>@foreach ($films as $f)<option>{{ $f['titreFil'] }}</option>@endforeach</select></div>
-        <div class="champ"><label for="date">Date</label>
-          <select id="date" name="date"><option>Aujourd’hui</option><option>Demain</option></select></div>
+          <select id="film" name="film">
+            <option value="">Tous les films</option>
+            @foreach ($films as $f)
+              <option value="{{ $f['idFil'] }}">{{ $f['titreFil'] }}</option>
+            @endforeach
+          </select>
+        </div>
         <button class="bouton bouton-plein" type="submit">Rechercher</button>
       </form>
     </div>
@@ -31,7 +41,11 @@
   <div class="conteneur">
     <div class="section-tete"><h2>À l’affiche</h2><a class="lien-rouge" href="{{ route('catalogue') }}">Voir tous les films →</a></div>
     <div class="grille-films">
-      @foreach (array_slice($films, 0, 5) as $film) @include('partials.carte-film', ['film' => $film]) @endforeach
+      @forelse (array_slice($films, 0, 5) as $film)
+        @include('partials.carte-film', ['film' => $film])
+      @empty
+        <p class="gris">Aucun film n’est enregistré dans la base de données.</p>
+      @endforelse
     </div>
   </div>
 </section>
@@ -40,7 +54,9 @@
   <div class="conteneur">
     <div class="section-tete"><h2>Nos cinémas</h2><a class="lien-rouge" href="{{ route('cinemas') }}">Tous les cinémas →</a></div>
     <div class="grille-cinemas">
-      @foreach ($cinemas as $cinema) @include('partials.carte-cinema', ['cinema' => $cinema]) @endforeach
+      @foreach ($cinemas as $cinema)
+        @include('partials.carte-cinema', ['cinema' => $cinema])
+      @endforeach
     </div>
   </div>
 </section>
