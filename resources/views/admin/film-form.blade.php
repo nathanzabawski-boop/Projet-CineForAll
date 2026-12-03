@@ -49,6 +49,9 @@
   <section class="carte">
     <h3>Affiche</h3>
     <div class="zone-affiche">
+      @if (!empty($f['afficheUrl']))
+        <img src="{{ $f['afficheUrl'] }}" alt="Affiche de {{ $f['titreFil'] ?? 'film' }}" style="max-height:260px;border-radius:10px;margin-bottom:12px;">
+      @endif
       <strong>{{ $modifier ? 'Affiche actuelle' : 'Glisse l’affiche ici' }}</strong>
       <label class="bouton bouton-contour bouton-petit" for="affiche">{{ $modifier ? 'Remplacer l’image' : 'Parcourir mes fichiers' }}</label>
       <input class="sr-only" id="affiche" name="afficheFil" type="file" accept="image/jpeg,image/png">

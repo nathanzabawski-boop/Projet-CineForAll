@@ -41,7 +41,11 @@
   <div class="section-tete"><h2>Programmation du cinéma</h2><span class="gris">{{ count($programme) }} film(s) programmé(s)</span></div>
   @forelse ($programme as $p)
     <article class="film-ligne">
-      <div class="mini-affiche" style="--c1:{{ $p['film']['c1'] }};--c2:{{ $p['film']['c2'] }}"></div>
+      <div class="mini-affiche" style="--c1:{{ $p['film']['c1'] }};--c2:{{ $p['film']['c2'] }}">
+        @if (!empty($p['film']['afficheUrl']))
+          <img src="{{ $p['film']['afficheUrl'] }}" alt="Affiche de {{ $p['film']['titreFil'] }}" loading="lazy">
+        @endif
+      </div>
       <div class="film-ligne-infos">
         <div class="film-ligne-titre">
           <div><h3>{{ $p['film']['titreFil'] }}</h3><p>{{ $p['film']['genreFil'] }} · {{ $p['film']['dureeFil'] }} · {{ $p['film']['restrictionFil'] }}</p></div>

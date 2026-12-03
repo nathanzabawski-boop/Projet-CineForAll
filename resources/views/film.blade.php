@@ -5,7 +5,11 @@
 @section('contenu')
 <section class="fiche-hero">
   <div class="conteneur">
-    <div class="affiche" style="--c1:{{ $film['c1'] }};--c2:{{ $film['c2'] }}"></div>
+    <div class="affiche" style="--c1:{{ $film['c1'] }};--c2:{{ $film['c2'] }}">
+      @if (!empty($film['afficheUrl']))
+        <img src="{{ $film['afficheUrl'] }}" alt="Affiche de {{ $film['titreFil'] }}">
+      @endif
+    </div>
     <div class="fiche-infos">
       <nav class="ariane" aria-label="Fil d’Ariane"><a href="{{ route('catalogue') }}">Films</a> › <span>{{ $film['titreFil'] }}</span></nav>
       <div class="puces">

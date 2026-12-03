@@ -27,8 +27,14 @@ class FilmIndexTest extends TestCase
         $this->get('/films/flm-0001')
             ->assertOk()
             ->assertSee('Dune : Troisième partie')
+            ->assertSee('IMG/affiche%20film/dune_3.jpg', false)
             ->assertSee('Denis Villeneuve')
             ->assertSee('Timothée Chalamet');
+
+        $this->get('/films/flm-0005')
+            ->assertOk()
+            ->assertSee('Godzilla Minus Zero')
+            ->assertSee('IMG/affiche%20film/godzila%20minus%20zero.jpg', false);
 
         $this->get('/cinemas?q=Lyon')
             ->assertOk()

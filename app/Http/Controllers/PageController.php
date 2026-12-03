@@ -304,6 +304,7 @@ class PageController extends Controller
             'dureeFil' => $filmModel->dureeFormatee(),
             'c1' => $c1,
             'c2' => $c2,
+            'afficheUrl' => $filmModel->afficheUrl(),
             'dateSea' => $seanceModel->date_seance ? $this->formatDateFr($seanceModel->date_seance) : '',
             'heureSea' => $seanceModel->heure_seance,
             'langue' => $seanceModel->version ?: 'VF',
@@ -532,6 +533,7 @@ class PageController extends Controller
             $f = [
                 'idFil' => $filmModel->id_film,
                 'titreFil' => $filmModel->titre_film,
+                'afficheUrl' => $filmModel->afficheUrl(),
                 'dateSortieIso' => $filmModel->date_sortie ? $filmModel->date_sortie->format('Y-m-d') : '',
                 'dureeFil' => $filmModel->dureeFormatee(),
                 'genreFil' => $filmModel->genre,
@@ -565,10 +567,19 @@ class PageController extends Controller
             'realisateur' => ['nullable', 'string', 'max:255'],
             'acteurs' => ['nullable', 'string', 'max:500'],
             'synopsisFil' => ['nullable', 'string'],
+            'afficheFil' => ['nullable', 'image', 'max:2048'],
         ]);
+
+        $afficheFilename = null;
+        if ($request->hasFile('afficheFil')) {
+            $file = $request->file('afficheFil');
+            $afficheFilename = time().'_'.preg_replace('/[^a-zA-Z0-9._-]/', '_', $file->getClientOriginalName());
+            $file->move(public_path('IMG'.DIRECTORY_SEPARATOR.'affiche film'), $afficheFilename);
+        }
 
         $this->filmDAO->create([
             'titre_film' => $validated['titreFil'],
+            'affiche_film' => $afficheFilename,
             'date_sortie' => $validated['dateSortieFil'] ?? null,
             'duree' => $this->parseDurationInput($validated['dureeFil']),
             'genre' => $validated['genreFil'] ?? null,
@@ -599,10 +610,19 @@ class PageController extends Controller
             'realisateur' => ['nullable', 'string', 'max:255'],
             'acteurs' => ['nullable', 'string', 'max:500'],
             'synopsisFil' => ['nullable', 'string'],
+            'afficheFil' => ['nullable', 'image', 'max:2048'],
         ]);
+
+        $afficheFilename = $film->affiche_film;
+        if ($request->hasFile('afficheFil')) {
+            $file = $request->file('afficheFil');
+            $afficheFilename = time().'_'.preg_replace('/[^a-zA-Z0-9._-]/', '_', $file->getClientOriginalName());
+            $file->move(public_path('IMG'.DIRECTORY_SEPARATOR.'affiche film'), $afficheFilename);
+        }
 
         $this->filmDAO->update($film, [
             'titre_film' => $validated['titreFil'],
+            'affiche_film' => $afficheFilename,
             'date_sortie' => $validated['dateSortieFil'] ?? null,
             'duree' => $this->parseDurationInput($validated['dureeFil']),
             'genre' => $validated['genreFil'] ?? null,
@@ -778,6 +798,7 @@ class PageController extends Controller
             'idFil' => $film->id_film,
             'titreFil' => $film->titre_film,
             'afficheFil' => $film->affiche_film,
+            'afficheUrl' => $film->afficheUrl(),
             'genreFil' => $film->genre ?: 'Film',
             'dureeFil' => $film->dureeFormatee(),
             'restrictionFil' => $film->restriction ?: 'Tous publics',
@@ -902,6 +923,7 @@ class PageController extends Controller
             'titreFil' => $seanceModel->film->titre_film,
             'c1' => $c1,
             'c2' => $c2,
+            'afficheUrl' => $seanceModel->film->afficheUrl(),
             'nomCin' => $seanceModel->salle?->cinema?->nom_cinema ?? 'CineForAll',
             'numeroSal' => $seanceModel->salle?->numero_salle ?? 'Salle 1',
             'dateSea' => $seanceModel->date_seance ? $this->formatDateFr($seanceModel->date_seance) : '',

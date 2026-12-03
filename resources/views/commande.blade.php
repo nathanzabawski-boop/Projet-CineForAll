@@ -17,7 +17,11 @@
     <section class="carte">
       <h3>Récapitulatif de ma commande</h3>
       <div class="seance-resume">
-        <div class="mini-affiche" style="--c1:{{ $commande['c1'] }};--c2:{{ $commande['c2'] }}"></div>
+        <div class="mini-affiche" style="--c1:{{ $commande['c1'] }};--c2:{{ $commande['c2'] }}">
+          @if (!empty($commande['afficheUrl']))
+            <img src="{{ $commande['afficheUrl'] }}" alt="Affiche de {{ $commande['titreFil'] }}">
+          @endif
+        </div>
         <div>
           <h4>{{ $commande['titreFil'] }}</h4>
           <p>{{ $commande['dateSea'] }} · {{ $commande['heureSea'] }} · {{ $commande['langue'] }}</p>

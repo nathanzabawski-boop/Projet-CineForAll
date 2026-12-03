@@ -31,7 +31,13 @@
     </div>
     <div class="hero-affiches" aria-hidden="true">
       @foreach (array_slice($films, 0, 2) as $f)
-        <div class="affiche" style="--c1:{{ $f['c1'] }};--c2:{{ $f['c2'] }}">{{ $f['titreFil'] }}</div>
+        <div class="affiche" style="--c1:{{ $f['c1'] }};--c2:{{ $f['c2'] }}">
+          @if (!empty($f['afficheUrl']))
+            <img src="{{ $f['afficheUrl'] }}" alt="Affiche de {{ $f['titreFil'] }}">
+          @else
+            {{ $f['titreFil'] }}
+          @endif
+        </div>
       @endforeach
     </div>
   </div>

@@ -20,7 +20,11 @@
     <section class="carte">
       <h3>Votre séance</h3>
       <div class="seance-resume">
-        <div class="mini-affiche" style="--c1:{{ $seance['c1'] }};--c2:{{ $seance['c2'] }}"></div>
+        <div class="mini-affiche" style="--c1:{{ $seance['c1'] }};--c2:{{ $seance['c2'] }}">
+          @if (!empty($seance['afficheUrl']))
+            <img src="{{ $seance['afficheUrl'] }}" alt="Affiche de {{ $seance['titreFil'] }}">
+          @endif
+        </div>
         <div>
           <h4>{{ $seance['titreFil'] }}</h4>
           <p>{{ $seance['dateSea'] }} · {{ $seance['heureSea'] }} · {{ $seance['langue'] }} · {{ $seance['dureeFil'] }}</p>
