@@ -26,7 +26,11 @@
 <section class="catalogue-liste">
   <div class="conteneur">
     <div class="grille-films">
-      @foreach ($films as $film) @include('partials.carte-film', ['film' => $film]) @endforeach
+      @forelse ($films as $film)
+        @include('partials.carte-film', ['film' => $film])
+      @empty
+        <p>Aucun film n’est enregistré dans la base de données.</p>
+      @endforelse
     </div>
     <nav class="pagination" aria-label="Pagination">
       <a href="#">‹</a><a class="actif" href="#">1</a><a href="#">2</a><a href="#">3</a><a href="#">…</a><a href="#">5</a><a href="#">›</a>

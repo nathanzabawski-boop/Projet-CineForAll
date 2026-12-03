@@ -5,5 +5,5 @@
     {{-- Affiche réelle : <img src="{{ asset('IMG/affiches/'.$film['afficheFil']) }}" alt="Affiche de {{ $film['titreFil'] }}"> --}}
   </div>
   <strong>{{ $film['titreFil'] }}</strong>
-  <span>{{ $film['genreFil'] }} · {{ $film['dureeFil'] }}</span>
+  <span>{{ $film['genreFil'] }} · {{ $film['dureeFil'] }} · {{ $film['realisateurFil'] ?? '' }} @if(!empty($film['noteFil'])) · {{ $film['noteFil'] }} / 5 @endif</span>
 </a>

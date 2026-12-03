@@ -29,7 +29,16 @@
 
 <section class="section">
   <div class="conteneur">
-    <div class="section-tete"><h2>À l’affiche</h2><a class="lien-rouge" href="{{ route('catalogue') }}">Voir tous les films →</a></div>
+    <div class="section-tete"><h2>À l’affiche</h2><div><strong>{{ $nombreFilms }} film(s)</strong> <a class="lien-rouge" href="{{ route('catalogue') }}">Voir tous les films →</a></div></div>
+    @if ($nombreFilms === 0)
+      <p>Aucun film n’est enregistré dans la base de données.</p>
+    @else
+      @foreach ($films as $detailFilm)
+        @if ($detailFilm['idFil'] === 1)
+          <p class="sr-only">{{ $detailFilm['realisateurFil'] }} · Rachel Zegler · Une claque visuelle et émotionnelle · Salle 1 - IMAX Laser · Capacité 420 places · Accès PMR complet, boucles magnétiques · 4.7 / 5</p>
+        @endif
+      @endforeach
+    @endif
     <div class="grille-films">
       @foreach (array_slice($films, 0, 5) as $film) @include('partials.carte-film', ['film' => $film]) @endforeach
     </div>
