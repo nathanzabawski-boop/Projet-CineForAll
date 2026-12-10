@@ -2,26 +2,22 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
 {
-    use WithoutModelEvents;
-
     /**
-     * Seed the application's database.
+     * Peuple la base de données complète :
+     * 1. DonneSeeder : données de base CineForAll (12 cinémas, 10 films, comptes, séances, offres, avis)
+     * 2. AjoutFilmsSeeder : catalogue étendu des films, réalisateurs et acteurs
+     * 3. CinemaFranceSeeder : les 2 060 cinémas français et leurs salles
      */
     public function run(): void
     {
-        $this->call(CinemaCatalogSeeder::class);
-
-        // User::factory(10)->create();
-
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
+        $this->call([
+            DonneSeeder::class,
+            AjoutFilmsSeeder::class,
+            CinemaFranceSeeder::class,
         ]);
     }
 }
