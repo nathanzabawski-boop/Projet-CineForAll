@@ -7,6 +7,9 @@ use Illuminate\Database\Eloquent\Collection;
 
 class SeanceDAO
 {
+    /**
+     * Retourne une séance avec son film, sa salle et son cinéma.
+     */
     public function findByIdWithDetails(string $idSeance): ?Seance
     {
         return Seance::query()
@@ -15,7 +18,7 @@ class SeanceDAO
     }
 
     /**
-     * Retourne les séances d'un cinéma (filtrables par date et version).
+     * Retourne toutes les séances d'un cinéma (avec filtres optionnels par date et version).
      *
      * @return Collection<int, Seance>
      */
@@ -23,15 +26,15 @@ class SeanceDAO
     {
         $query = Seance::query()
             ->with(['film', 'salle.cinema'])
-            ->whereHas('salle', function ($q) use ($idCinema): void {
-                $q->where('id_cinema', $idCinema);
+            ->whereHas('salle', function ($reqSalle) use ($idCinema): void {
+                $reqSalle->where('id_cinema', $idCinema);
             });
 
         if (! empty($date)) {
             $query->whereDate('date_seance', $date);
         }
 
-        if (! empty($version) && in_array($version, ['VF', 'VOSTFR'], true)) {
+        if ($version === 'VF' || $version === 'VOSTFR') {
             $query->where('version', $version);
         }
 
@@ -39,7 +42,7 @@ class SeanceDAO
     }
 
     /**
-     * Retourne les séances d'un film (optionnellement filtrées par cinéma et date).
+     * Retourne toutes les séances d'un film (avec filtres optionnels par cinéma et date).
      *
      * @return Collection<int, Seance>
      */
@@ -50,8 +53,8 @@ class SeanceDAO
             ->where('id_film', $idFilm);
 
         if (! empty($idCinema)) {
-            $query->whereHas('salle', function ($q) use ($idCinema): void {
-                $q->where('id_cinema', $idCinema);
+            $query->whereHas('salle', function ($reqSalle) use ($idCinema): void {
+                $reqSalle->where('id_cinema', $idCinema);
             });
         }
 
@@ -63,7 +66,7 @@ class SeanceDAO
     }
 
     /**
-     * Retourne les dates distinctes où des séances existent (pour la barre de jours).
+     * Retourne la liste des dates (format YYYY-MM-DD) où des séances sont programmées.
      *
      * @return list<string>
      */
@@ -72,8 +75,8 @@ class SeanceDAO
         $query = Seance::query()->select('date_seance')->distinct();
 
         if (! empty($idCinema)) {
-            $query->whereHas('salle', function ($q) use ($idCinema): void {
-                $q->where('id_cinema', $idCinema);
+            $query->whereHas('salle', function ($reqSalle) use ($idCinema): void {
+                $reqSalle->where('id_cinema', $idCinema);
             });
         }
 
@@ -81,22 +84,30 @@ class SeanceDAO
             $query->where('id_film', $idFilm);
         }
 
-        return $query->orderBy('date_seance')
-            ->limit(7)
-            ->pluck('date_seance')
-            ->map(static fn ($d): string => is_string($d) ? substr($d, 0, 10) : $d->format('Y-m-d'))
-            ->values()
-            ->all();
+        $datesBrutes = $query->orderBy('date_seance')->limit(7)->pluck('date_seance');
+        $datesFormatees = [];
+
+        foreach ($datesBrutes as $date) {
+            if (is_string($date)) {
+                $datesFormatees[] = substr($date, 0, 10);
+            } else {
+                $datesFormatees[] = $date->format('Y-m-d');
+            }
+        }
+
+        return $datesFormatees;
     }
 
     /**
-     * Décrémente atomiquement le nombre de places disponibles d'une séance.
+     * Retire un nombre de places disponibles si la salle a encore assez de places.
      */
     public function decrementPlaces(string $idSeance, int $places): bool
     {
-        return Seance::query()
+        $lignesModifiees = Seance::query()
             ->where('id_seance', $idSeance)
             ->where('nbr_places_disponibles', '>=', $places)
-            ->decrement('nbr_places_disponibles', $places) > 0;
+            ->decrement('nbr_places_disponibles', $places);
+
+        return $lignesModifiees > 0;
     }
 }

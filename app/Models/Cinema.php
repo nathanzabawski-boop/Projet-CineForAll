@@ -41,11 +41,17 @@ class Cinema extends Model
         ];
     }
 
+    /**
+     * Un cinéma possède plusieurs salles.
+     */
     public function salles(): HasMany
     {
         return $this->hasMany(Salle::class, 'id_cinema', 'id_cinema');
     }
 
+    /**
+     * Un cinéma propose plusieurs séances à travers ses salles.
+     */
     public function seances(): HasManyThrough
     {
         return $this->hasManyThrough(
@@ -58,21 +64,27 @@ class Cinema extends Model
         );
     }
 
+    /**
+     * Récupère les 2 premiers chiffres du code postal (numéro du département).
+     */
     public function departementCode(): string
     {
-        $cp = trim((string) $this->code_postal);
+        $codePostal = trim((string) $this->code_postal);
 
-        if (strlen($cp) < 2) {
+        if (strlen($codePostal) < 2) {
             return '00';
         }
 
-        return substr($cp, 0, 2);
+        return substr($codePostal, 0, 2);
     }
 
+    /**
+     * Retourne le nom du département suivi de son numéro (ex: "Rhône · 69").
+     */
     public function departementLabel(): string
     {
         $code = $this->departementCode();
-        $noms = [
+        $nomsDepartements = [
             '01' => 'Ain', '02' => 'Aisne', '03' => 'Allier', '04' => 'Alpes-de-Haute-Provence',
             '05' => 'Hautes-Alpes', '06' => 'Alpes-Maritimes', '07' => 'Ardèche', '08' => 'Ardennes',
             '09' => 'Ariège', '10' => 'Aube', '11' => 'Aude', '12' => 'Aveyron',
@@ -99,17 +111,38 @@ class Cinema extends Model
             '93' => 'Seine-Saint-Denis', '94' => 'Val-de-Marne', '95' => 'Val-d’Oise',
         ];
 
-        $nom = $noms[$code] ?? 'France';
+        if (isset($nomsDepartements[$code])) {
+            $nom = $nomsDepartements[$code];
+        } else {
+            $nom = 'France';
+        }
 
         return $nom.' · '.$code;
     }
 
+    /**
+     * Retourne une phrase lisible avec l'état et les horaires (ex: "Ouvert 7j/7 · 09:30 – 23:30").
+     */
     public function horairesFormates(): string
     {
-        $ouv = $this->heure_ouverture ?: '10:00';
-        $fer = $this->heure_fermeture ?: '23:00';
-        $statut = $this->ouvert_ferme ? 'Ouvert 7j/7' : 'Fermé';
+        if (! empty($this->heure_ouverture)) {
+            $ouverture = $this->heure_ouverture;
+        } else {
+            $ouverture = '10:00';
+        }
 
-        return "{$statut} · {$ouv} – {$fer}";
+        if (! empty($this->heure_fermeture)) {
+            $fermeture = $this->heure_fermeture;
+        } else {
+            $fermeture = '23:00';
+        }
+
+        if ($this->ouvert_ferme) {
+            $statut = 'Ouvert 7j/7';
+        } else {
+            $statut = 'Fermé';
+        }
+
+        return $statut.' · '.$ouverture.' – '.$fermeture;
     }
 }

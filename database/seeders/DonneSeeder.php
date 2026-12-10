@@ -14,10 +14,16 @@ class DonneSeeder extends Seeder
      */
     public function run(): void
     {
-        $path = base_path('Donne.txt');
+        $path = database_path('data/donne.sql');
 
         if (! file_exists($path)) {
-            $this->command?->warn("Fichier introuvable : {$path}");
+            $path = base_path('Donne.txt');
+        }
+
+        if (! file_exists($path)) {
+            if ($this->command !== null) {
+                $this->command->warn("Fichier introuvable : {$path}");
+            }
 
             return;
         }
@@ -195,13 +201,6 @@ class DonneSeeder extends Seeder
             'off-0001' => 'À partir de 26 ans',
             'off-0002' => 'Sur présentation de la carte étudiante',
             'off-0003' => 'Accompagné d’un adulte',
-            'off-0004' => 'Pour toutes les séances avant 12h',
-            'off-0005' => 'Sur présentation d’un justificatif (+65 ans)',
-            'off-0006' => '2 places pour la même séance le week-end',
-            'off-0007' => '4 places au choix pour une même séance',
-            'off-0008' => 'Pour les membres du Ciné-Club CineForAll',
-            'off-0009' => 'Séance IMAX 3D lunettes incluses',
-            'off-0010' => 'Sur présentation de l’attestation France Travail',
         ];
 
         $offres = [];
@@ -260,11 +259,15 @@ class DonneSeeder extends Seeder
         }
         $resToOffre = [];
         foreach ($rawTables['RESERVATION_OFFRE'] ?? [] as $row) {
-            $resToOffre[$row['id_reservation']] = $row['id_offre'];
+            if (str_starts_with($row['id_offre'], 'off-')) {
+                $resToOffre[$row['id_reservation']] = $row['id_offre'];
+            }
         }
         $resToSeance = [];
         foreach ($rawTables['RESERVATION_SEANCE'] ?? [] as $row) {
-            $resToSeance[$row['id_reservation']] = $row['id_seance'];
+            if (str_starts_with($row['id_seance'], 'sea-')) {
+                $resToSeance[$row['id_reservation']] = $row['id_seance'];
+            }
         }
 
         $reservations = [];

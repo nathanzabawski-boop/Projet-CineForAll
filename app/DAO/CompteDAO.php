@@ -9,33 +9,49 @@ use Illuminate\Support\Str;
 
 class CompteDAO
 {
+    /**
+     * Recherche un compte par son identifiant.
+     */
     public function findById(string $idCompte): ?Compte
     {
         return Compte::query()->with('admin')->find($idCompte);
     }
 
+    /**
+     * Recherche un compte par son adresse e-mail (en minuscules).
+     */
     public function findByEmail(string $email): ?Compte
     {
-        return Compte::query()->with('admin')->where('mail_compte', trim(strtolower($email)))->first();
+        $emailNettoye = trim(strtolower($email));
+
+        return Compte::query()
+            ->with('admin')
+            ->where('mail_compte', $emailNettoye)
+            ->first();
     }
 
     /**
-     * Retourne le compte par défaut (Léa Dupont) si aucun utilisateur n'est connecté en session.
+     * Retourne le compte de démonstration par défaut (Léa Dupont) si personne n'est connecté.
      */
     public function findDefaultCompte(): ?Compte
     {
-        return Compte::query()->with('admin')->where('id_compte', 'cpt-0001')->first()
-            ?? Compte::query()->with('admin')->first();
+        $compteParDefaut = Compte::query()->with('admin')->where('id_compte', 'cpt-0001')->first();
+
+        if ($compteParDefaut !== null) {
+            return $compteParDefaut;
+        }
+
+        return Compte::query()->with('admin')->first();
     }
 
     /**
-     * Authentifie un utilisateur (client ou admin) par e-mail et mot de passe.
+     * Vérifie l'e-mail et le mot de passe d'un utilisateur (client ou administrateur).
      */
     public function authenticate(string $email, string $password): ?Compte
     {
         $compte = $this->findByEmail($email);
 
-        if (! $compte) {
+        if ($compte === null) {
             return null;
         }
 
@@ -43,7 +59,7 @@ class CompteDAO
             return $compte;
         }
 
-        if ($compte->admin && Hash::check($password, $compte->admin->mdp_admin)) {
+        if ($compte->admin !== null && Hash::check($password, $compte->admin->mdp_admin)) {
             return $compte;
         }
 
@@ -51,12 +67,17 @@ class CompteDAO
     }
 
     /**
-     * Inscrit un nouveau client dans la table `compte`.
+     * Crée un nouveau compte client avec mot de passe chiffré (bcrypt).
      *
      * @param  array<string, mixed>  $data
      */
     public function register(array $data): Compte
     {
+        $actualites = false;
+        if (! empty($data['actualites'])) {
+            $actualites = true;
+        }
+
         return Compte::query()->create([
             'id_compte' => 'cpt-'.Str::lower(Str::random(8)),
             'mail_compte' => trim(strtolower((string) $data['mail_compte'])),
@@ -68,10 +89,13 @@ class CompteDAO
             'cp_client' => $data['cp_client'] ?? null,
             'portable_client' => $data['portable_client'] ?? null,
             'date_naissance_client' => $data['date_naissance_client'] ?? null,
-            'actualites' => (bool) ($data['actualites'] ?? false),
+            'actualites' => $actualites,
         ]);
     }
 
+    /**
+     * Indique si le compte correspond à un administrateur.
+     */
     public function isAdmin(string $idCompte): bool
     {
         return Admin::query()->where('id_admin', $idCompte)->exists();

@@ -379,14 +379,7 @@ INSERT INTO `ACTEUR` (`id_acteur`, `nom_acteur`, `pre_acteur`, `pays_acteur`, `p
 INSERT INTO `OFFRE` (`id_offre`, `libelle_offre`, `tarif`) VALUES
 ('off-0001', 'Plein tarif', '11.50 €'),
 ('off-0002', 'Tarif étudiant', '8.90 €'),
-('off-0003', 'Moins de 14 ans', '6.50 €'),
-('off-0004', 'Tarif Matin (avant 12h)', '7.90 €'),
-('off-0005', 'Tarif Senior (+65 ans)', '9.50 €'),
-('off-0006', 'Pass Duo Week-end', '21.00 €'),
-('off-0007', 'Tarif Famille (4 places)', '30.00 €'),
-('off-0008', 'Tarif Ciné-Club', '7.50 €'),
-('off-0009', 'Supplément IMAX 3D', '15.50 €'),
-('off-0010', 'Tarif Réduit Demandeur d’emploi', '8.50 €');
+('off-0003', 'Moins de 14 ans', '6.50 €');
 
 -- =========================================================
 -- JEU DE DONNÉES : SÉANCES
@@ -505,14 +498,7 @@ INSERT INTO `RESERVATION_COMPTE` (`id_reservation`, `id_compte`) VALUES
 INSERT INTO `RESERVATION_OFFRE` (`id_reservation`, `id_offre`) VALUES
 ('res-0001', 'off-0001'),
 ('res-0002', 'off-0002'),
-('res-0003', 'off-0001'),
-('res-0004', 'off-0002'),
-('res-0005', 'off-0003'),
-('res-0006', 'off-0001'),
-('res-0007', 'off-0007'),
-('res-0008', 'off-0002'),
-('res-0009', 'off-0001'),
-('res-0010', 'off-0006');
+('res-0003', 'off-0001');
 
 INSERT INTO `RESERVATION_SEANCE` (`id_reservation`, `id_seance`) VALUES
 ('res-0001', 'sea-0001'),

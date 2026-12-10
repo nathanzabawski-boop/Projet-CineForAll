@@ -8,98 +8,129 @@ use Illuminate\Support\Facades\DB;
 class CinemaFranceSeeder extends Seeder
 {
     /**
-     * Importe dynamiquement l'ensemble des cinémas français depuis "Cinema en france.txt"
-     * par lots (chunks) avec upsert pour garantir rapidité et idempotence.
+     * Lit le fichier "Cinema en france.txt" ligne par ligne et enregistre
+     * tous les cinémas français + leur salle principale en base de données.
      */
     public function run(): void
     {
-        $path = base_path('Cinema en france.txt');
+        $cheminFichier = database_path('data/cinemas_france.tsv');
 
-        if (! file_exists($path)) {
-            $this->command?->warn("Fichier introuvable : {$path}");
+        if (! file_exists($cheminFichier)) {
+            $cheminFichier = base_path('Cinema en france.txt');
+        }
+
+        if (! file_exists($cheminFichier)) {
+            $cheminFichier = base_path('Cinema_en_france.txt');
+        }
+
+        if (! file_exists($cheminFichier)) {
+            if ($this->command !== null) {
+                $this->command->warn('Fichier introuvable : '.$cheminFichier);
+            }
 
             return;
         }
 
-        $handle = fopen($path, 'rb');
-
-        if ($handle === false) {
+        $fichier = fopen($cheminFichier, 'rb');
+        if ($fichier === false) {
             return;
         }
 
-        // Ignore la ligne d'en-tête TSV
-        fgets($handle);
+        // On saute la première ligne car ce sont les noms des colonnes
+        fgets($fichier);
 
-        $cinemaBatch = [];
-        $salleBatch = [];
-        $chunkSize = 250;
+        $lotCinemas = [];
+        $lotSalles = [];
+        $tailleLot = 250;
 
-        while (($line = fgets($handle)) !== false) {
-            $line = trim($line, "\r\n");
+        while (($ligne = fgets($fichier)) !== false) {
+            $ligne = trim($ligne, "\r\n");
 
-            if ($line === '') {
+            if ($ligne === '') {
                 continue;
             }
 
-            $cols = explode("\t", $line);
-
-            if (count($cols) < 12) {
+            // Chaque colonne est séparée par une tabulation (\t)
+            $colonnes = explode("\t", $ligne);
+            if (count($colonnes) < 12) {
                 continue;
             }
 
-            $idCinema = trim($cols[0]);
-
+            $idCinema = trim($colonnes[0]);
             if ($idCinema === '') {
                 continue;
             }
 
-            $nbSalles = max(1, (int) trim($cols[4]));
-            $ouvert = mb_strtolower(trim($cols[7])) === 'ouvert' || trim($cols[7]) === '1';
+            // Nombre de salles : au minimum 1
+            $nombreSalles = (int) trim($colonnes[4]);
+            if ($nombreSalles < 1) {
+                $nombreSalles = 1;
+            }
 
-            $cinemaBatch[] = [
+            // Statut ouvert / fermé : on convertit "Ouvert" ou "1" en booléen (true / false)
+            $texteOuvert = mb_strtolower(trim($colonnes[7]));
+            if ($texteOuvert === 'ouvert' || $texteOuvert === '1') {
+                $estOuvert = true;
+            } else {
+                $estOuvert = false;
+            }
+
+            $lotCinemas[] = [
                 'id_cinema' => $idCinema,
-                'nom_cinema' => trim($cols[1]),
-                'ville_cinema' => trim($cols[2]),
-                'rue_cinema' => trim($cols[3]),
-                'nombre_salles' => $nbSalles,
-                'heure_ouverture' => trim($cols[5]),
-                'heure_fermeture' => trim($cols[6]),
-                'ouvert_ferme' => $ouvert,
-                'code_postal' => trim($cols[8]),
-                'presentation_cinema' => trim($cols[9]),
-                'tel_cinema' => trim($cols[10]),
-                'accessibilite' => trim($cols[11]),
+                'nom_cinema' => trim($colonnes[1]),
+                'ville_cinema' => trim($colonnes[2]),
+                'rue_cinema' => trim($colonnes[3]),
+                'nombre_salles' => $nombreSalles,
+                'heure_ouverture' => trim($colonnes[5]),
+                'heure_fermeture' => trim($colonnes[6]),
+                'ouvert_ferme' => $estOuvert,
+                'code_postal' => trim($colonnes[8]),
+                'presentation_cinema' => trim($colonnes[9]),
+                'tel_cinema' => trim($colonnes[10]),
+                'accessibilite' => trim($colonnes[11]),
             ];
 
-            // Crée une salle principale par cinéma importé pour permettre la programmation de séances
-            $salleBatch[] = [
+            // Calcul d'une capacité réaliste entre 80 et 350 places pour la Salle 1
+            $capacite = $nombreSalles * 45;
+            if ($capacite < 80) {
+                $capacite = 80;
+            }
+            if ($capacite > 350) {
+                $capacite = 350;
+            }
+
+            $lotSalles[] = [
                 'id_salle' => 'sal-fr-'.$idCinema,
                 'id_cinema' => $idCinema,
                 'numero_salle' => 'Salle 1',
-                'nbr_places' => min(350, max(80, $nbSalles * 45)),
+                'nbr_places' => $capacite,
             ];
 
-            if (count($cinemaBatch) >= $chunkSize) {
-                $this->flushBatches($cinemaBatch, $salleBatch);
-                $cinemaBatch = [];
-                $salleBatch = [];
+            // Dès qu'on atteint 250 cinémas, on les envoie en base d'un seul coup
+            if (count($lotCinemas) >= $tailleLot) {
+                $this->enregistrerLot($lotCinemas, $lotSalles);
+                $lotCinemas = [];
+                $lotSalles = [];
             }
         }
 
-        fclose($handle);
+        fclose($fichier);
 
-        if ($cinemaBatch !== []) {
-            $this->flushBatches($cinemaBatch, $salleBatch);
+        // On enregistre les derniers cinémas restants
+        if (count($lotCinemas) > 0) {
+            $this->enregistrerLot($lotCinemas, $lotSalles);
         }
     }
 
     /**
-     * @param  list<array<string, mixed>>  $cinemaBatch
-     * @param  list<array<string, mixed>>  $salleBatch
+     * Insère ou met à jour un lot de cinémas et de salles sans créer de doublon.
+     *
+     * @param  list<array<string, mixed>>  $lotCinemas
+     * @param  list<array<string, mixed>>  $lotSalles
      */
-    private function flushBatches(array $cinemaBatch, array $salleBatch): void
+    private function enregistrerLot(array $lotCinemas, array $lotSalles): void
     {
-        DB::table('cinema')->upsert($cinemaBatch, ['id_cinema'], [
+        DB::table('cinema')->upsert($lotCinemas, ['id_cinema'], [
             'nom_cinema',
             'ville_cinema',
             'rue_cinema',
@@ -113,7 +144,7 @@ class CinemaFranceSeeder extends Seeder
             'accessibilite',
         ]);
 
-        DB::table('salle')->upsert($salleBatch, ['id_salle'], [
+        DB::table('salle')->upsert($lotSalles, ['id_salle'], [
             'id_cinema',
             'numero_salle',
             'nbr_places',

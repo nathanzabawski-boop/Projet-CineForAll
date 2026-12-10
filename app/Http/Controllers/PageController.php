@@ -31,26 +31,37 @@ class PageController extends Controller
         private readonly CompteDAO $compteDAO,
     ) {}
 
+    /**
+     * Affiche la page d'accueil avec les films à l'affiche et 3 cinémas mis en avant.
+     */
     public function accueil(): View
     {
-        $films = $this->filmDAO->findAllPublished()
-            ->map(fn (Film $film): array => $this->formatFilmCard($film))
-            ->all();
+        $filmsModeles = $this->filmDAO->findAllPublished();
+        $films = [];
+        foreach ($filmsModeles as $film) {
+            $films[] = $this->formatFilmCard($film);
+        }
 
-        $cinemas = $this->cinemaDAO->findFeatured(3)
-            ->map(fn (Cinema $cinema): array => $this->formatCinemaCard($cinema))
-            ->all();
+        $cinemasModeles = $this->cinemaDAO->findFeatured(3);
+        $cinemas = [];
+        foreach ($cinemasModeles as $cinema) {
+            $cinemas[] = $this->formatCinemaCard($cinema);
+        }
 
         $villes = $this->cinemaDAO->getVillesPrincipales(25);
+        $totalCinemas = $this->cinemaDAO->countAll();
 
         return view('accueil', [
             'films' => $films,
             'cinemas' => $cinemas,
             'villes' => $villes,
-            'totalCinemas' => $this->cinemaDAO->countAll(),
+            'totalCinemas' => $totalCinemas,
         ]);
     }
 
+    /**
+     * Affiche le catalogue des films avec recherche, filtres et pagination.
+     */
     public function catalogue(Request $request): View
     {
         $filters = [
@@ -63,9 +74,11 @@ class PageController extends Controller
         ];
 
         $paginator = $this->filmDAO->searchAndPaginate($filters, 12);
-        $films = collect($paginator->items())
-            ->map(fn (Film $film): array => $this->formatFilmCard($film))
-            ->all();
+
+        $films = [];
+        foreach ($paginator->items() as $film) {
+            $films[] = $this->formatFilmCard($film);
+        }
 
         return view('catalogue', [
             'films' => $films,
@@ -76,19 +89,29 @@ class PageController extends Controller
         ]);
     }
 
+    /**
+     * Affiche l'annuaire des cinémas avec recherche, filtre par département/PMR et pagination.
+     */
     public function cinemas(Request $request): View
     {
+        $recherche = $request->query('q');
+        if (empty($recherche)) {
+            $recherche = $request->query('ville');
+        }
+
         $filters = [
-            'q' => $request->query('q') ?: $request->query('ville'),
+            'q' => $recherche,
             'departement' => $request->query('departement'),
             'pmr' => $request->query('pmr'),
             'tri' => $request->query('tri'),
         ];
 
         $paginator = $this->cinemaDAO->searchAndPaginate($filters, 24);
-        $cinemas = collect($paginator->items())
-            ->map(fn (Cinema $cinema): array => $this->formatCinemaCard($cinema))
-            ->all();
+
+        $cinemas = [];
+        foreach ($paginator->items() as $cinema) {
+            $cinemas[] = $this->formatCinemaCard($cinema);
+        }
 
         return view('cinemas', [
             'cinemas' => $cinemas,
@@ -99,29 +122,49 @@ class PageController extends Controller
         ]);
     }
 
+    /**
+     * Affiche la programmation (les séances) d'un cinéma choisi.
+     */
     public function seances(Request $request, ?string $id = null): View
     {
-        $cinemaId = $id ?: ($request->query('cinema') ?: 'cin-0001');
-        $cinemaModel = $this->cinemaDAO->findById($cinemaId)
-            ?? $this->cinemaDAO->findNetworkCinemas(1)->first()
-            ?? abort(404);
+        if (! empty($id)) {
+            $cinemaId = $id;
+        } elseif (! empty($request->query('cinema'))) {
+            $cinemaId = (string) $request->query('cinema');
+        } else {
+            $cinemaId = 'cin-0001';
+        }
+
+        $cinemaModel = $this->cinemaDAO->findById($cinemaId);
+        if ($cinemaModel === null) {
+            $cinemaModel = $this->cinemaDAO->findNetworkCinemas(1)->first();
+        }
+        if ($cinemaModel === null) {
+            abort(404);
+        }
 
         $cinemasList = $this->cinemaDAO->findNetworkCinemas(40);
         if (! $cinemasList->contains('id_cinema', $cinemaModel->id_cinema)) {
             $cinemasList->prepend($cinemaModel);
         }
 
+        $cinemasFormates = [];
+        foreach ($cinemasList as $c) {
+            $cinemasFormates[] = $this->formatCinemaCard($c);
+        }
+
         $dates = $this->seanceDAO->getDatesDisponibles($cinemaModel->id_cinema);
-        $selectedDate = $request->query('date') ?: null;
-        $selectedVersion = $request->query('version') ?: null;
+        $selectedDate = $request->query('date');
+        $selectedVersion = $request->query('version');
 
         $seancesModels = $this->seanceDAO->findByCinema($cinemaModel->id_cinema, $selectedDate, $selectedVersion);
 
         $programmeParFilm = [];
         foreach ($seancesModels as $seance) {
-            if (! $seance->film) {
+            if ($seance->film === null) {
                 continue;
             }
+
             $filmId = $seance->film->id_film;
             if (! isset($programmeParFilm[$filmId])) {
                 $programmeParFilm[$filmId] = [
@@ -129,19 +172,35 @@ class PageController extends Controller
                     'versions' => [],
                 ];
             }
-            $version = $seance->version ?: 'VF';
+
+            if (! empty($seance->version)) {
+                $version = $seance->version;
+            } else {
+                $version = 'VF';
+            }
+
+            $dateTexte = '';
+            if ($seance->date_seance !== null) {
+                $dateTexte = $seance->date_seance->format('d/m/Y');
+            }
+
+            $nomSalle = 'Salle 1';
+            if ($seance->salle !== null) {
+                $nomSalle = $seance->salle->numero_salle;
+            }
+
             $programmeParFilm[$filmId]['versions'][$version][] = [
                 'idSea' => $seance->id_seance,
                 'heureSea' => $seance->heure_seance,
-                'dateSea' => $seance->date_seance ? $seance->date_seance->format('d/m/Y') : '',
-                'salle' => $seance->salle?->numero_salle ?? 'Salle 1',
+                'dateSea' => $dateTexte,
+                'salle' => $nomSalle,
                 'places' => $seance->nbr_places_disponibles,
             ];
         }
 
         return view('seances', [
             'cinema' => $this->formatCinemaCard($cinemaModel),
-            'cinemas' => $cinemasList->map(fn (Cinema $c): array => $this->formatCinemaCard($c))->all(),
+            'cinemas' => $cinemasFormates,
             'jours' => $this->formatJours($dates),
             'selectedDate' => $selectedDate,
             'selectedVersion' => $selectedVersion,
@@ -149,24 +208,49 @@ class PageController extends Controller
         ]);
     }
 
+    /**
+     * Affiche la fiche complète d'un film (infos, séances, réalisateur, acteurs et avis).
+     */
     public function film(Request $request, string $id): View
     {
-        $filmModel = $this->filmDAO->findByIdWithDetails($id) ?? abort(404);
+        $filmModel = $this->filmDAO->findByIdWithDetails($id);
+        if ($filmModel === null) {
+            abort(404);
+        }
+
         $base = $this->formatFilmCard($filmModel);
 
+        // Préparation du réalisateur
         $realisateur = $filmModel->realisateurs->first();
-        $realBioParts = [];
-        if ($realisateur?->date_naissance_real) {
-            $realBioParts[] = 'Né en '.$realisateur->date_naissance_real->format('Y');
-        }
-        if ($realisateur?->presentation_real) {
-            $realBioParts[] = $realisateur->presentation_real;
-        }
-        if ($realisateur?->prochaine_sortie_real) {
-            $realBioParts[] = 'Prochaine sortie : '.$realisateur->prochaine_sortie_real;
+        $bioMorceaux = [];
+        if ($realisateur !== null) {
+            if ($realisateur->date_naissance_real !== null) {
+                $bioMorceaux[] = 'Né en '.$realisateur->date_naissance_real->format('Y');
+            }
+            if (! empty($realisateur->presentation_real)) {
+                $bioMorceaux[] = $realisateur->presentation_real;
+            }
+            if (! empty($realisateur->prochaine_sortie_real)) {
+                $bioMorceaux[] = 'Prochaine sortie : '.$realisateur->prochaine_sortie_real;
+            }
         }
 
-        $actorColors = [
+        if ($realisateur !== null) {
+            $realInitiales = $realisateur->initiales();
+            $realNom = $realisateur->nomComplet();
+        } else {
+            $realInitiales = 'NR';
+            $realNom = 'Réalisateur non renseigné';
+        }
+
+        if (count($bioMorceaux) > 0) {
+            $realBio = implode(' · ', $bioMorceaux);
+        } else {
+            $realBio = 'Information non renseignée.';
+        }
+
+        // Préparation des acteurs
+        $couleursActeurs = [
             ['#7a3a8a', '#e8a84a'],
             ['#3a5a3a', '#e8a84a'],
             ['#8a3a1a', '#d8a84a'],
@@ -174,71 +258,123 @@ class PageController extends Controller
         ];
 
         $acteurs = [];
-        foreach ($filmModel->acteurs->values() as $idx => $acteur) {
-            $col = $actorColors[$idx % count($actorColors)];
+        $indexActeur = 0;
+        foreach ($filmModel->acteurs as $acteur) {
+            $couleur = $couleursActeurs[$indexActeur % count($couleursActeurs)];
+
+            if (! empty($acteur->pays_acteur)) {
+                $roleTexte = $acteur->pays_acteur;
+            } else {
+                $roleTexte = 'Distribution';
+            }
+
             $acteurs[] = [
                 'initiales' => $acteur->initiales(),
                 'nom' => $acteur->nomComplet(),
-                'role' => $acteur->pays_acteur ?: 'Distribution',
-                'c1' => $col[0],
-                'c2' => $col[1],
+                'role' => $roleTexte,
+                'c1' => $couleur[0],
+                'c2' => $couleur[1],
             ];
+            $indexActeur++;
         }
 
-        $film = $base + [
-            'dateSortieFil' => $filmModel->date_sortie
-                ? $this->formatDateFr($filmModel->date_sortie)
-                : 'À venir',
-            'nationaliteFil' => $filmModel->nationalite ?: 'Non précisée',
-            'langueFil' => $filmModel->langue_film ?: 'VF / VOSTFR',
-            'synopsisFil' => $filmModel->synopsis ?: 'Aucun synopsis renseigné pour ce film.',
+        // Préparation des infos générales du film
+        if ($filmModel->date_sortie !== null) {
+            $dateSortieTexte = $this->formatDateFr($filmModel->date_sortie);
+        } else {
+            $dateSortieTexte = 'À venir';
+        }
+
+        $nationaliteTexte = ! empty($filmModel->nationalite) ? $filmModel->nationalite : 'Non précisée';
+        $langueTexte = ! empty($filmModel->langue_film) ? $filmModel->langue_film : 'VF / VOSTFR';
+        $synopsisTexte = ! empty($filmModel->synopsis) ? $filmModel->synopsis : 'Aucun synopsis renseigné pour ce film.';
+
+        $film = array_merge($base, [
+            'dateSortieFil' => $dateSortieTexte,
+            'nationaliteFil' => $nationaliteTexte,
+            'langueFil' => $langueTexte,
+            'synopsisFil' => $synopsisTexte,
             'realisateur' => [
-                'initiales' => $realisateur ? $realisateur->initiales() : 'NR',
-                'nom' => $realisateur ? $realisateur->nomComplet() : 'Réalisateur non renseigné',
-                'bio' => $realBioParts !== [] ? implode(' · ', $realBioParts) : 'Information non renseignée.',
+                'initiales' => $realInitiales,
+                'nom' => $realNom,
+                'bio' => $realBio,
             ],
             'acteurs' => $acteurs,
-        ];
+        ]);
 
-        $selectedCinema = $request->query('cinema') ?: null;
-        $selectedDate = $request->query('date') ?: null;
+        // Séances du film
+        $selectedCinema = $request->query('cinema');
+        $selectedDate = $request->query('date');
         $seances = $this->seanceDAO->findByFilm($filmModel->id_film, $selectedCinema, $selectedDate);
         $dates = $this->seanceDAO->getDatesDisponibles($selectedCinema, $filmModel->id_film);
 
-        $versions = [];
         $cinemasDisponibles = [];
         foreach ($filmModel->seances as $s) {
-            if ($s->salle?->cinema) {
-                $cinemasDisponibles[$s->salle->cinema->id_cinema] = $s->salle->cinema->nom_cinema;
+            if ($s->salle !== null && $s->salle->cinema !== null) {
+                $cin = $s->salle->cinema;
+                $cinemasDisponibles[$cin->id_cinema] = $cin->nom_cinema;
             }
         }
 
+        $versions = [];
         foreach ($seances as $s) {
-            $v = $s->version ?: 'VF';
-            $versions[$v][] = [
+            if (! empty($s->version)) {
+                $version = $s->version;
+            } else {
+                $version = 'VF';
+            }
+
+            $nomSalle = 'Salle 1';
+            $nomCinema = '';
+            if ($s->salle !== null) {
+                $nomSalle = $s->salle->numero_salle;
+                if ($s->salle->cinema !== null) {
+                    $nomCinema = $s->salle->cinema->nom_cinema;
+                }
+            }
+
+            $versions[$version][] = [
                 'idSea' => $s->id_seance,
                 'heureSea' => $s->heure_seance,
-                'salle' => $s->salle?->numero_salle ?? 'Salle 1',
-                'cinema' => $s->salle?->cinema?->nom_cinema ?? '',
+                'salle' => $nomSalle,
+                'cinema' => $nomCinema,
                 'places' => $s->nbr_places_disponibles,
             ];
         }
 
+        // Avis spectateurs
         $avisModels = $this->avisDAO->findByFilm($filmModel->id_film);
-        $avis = $avisModels->map(function ($a): array {
-            return [
-                'initiales' => $a->compte ? $a->compte->initiales() : 'SP',
-                'nom' => $a->compte ? $a->compte->nomCourt() : 'Spectateur',
-                'dateAvi' => $a->date_avis ? $this->formatDateFr($a->date_avis) : '',
-                'noteAvi' => (string) $a->note_spectateur,
-                'avisAvi' => $a->avis_spectateur,
+        $avis = [];
+        foreach ($avisModels as $unAvis) {
+            if ($unAvis->compte !== null) {
+                $initialesAvis = $unAvis->compte->initiales();
+                $nomAvis = $unAvis->compte->nomCourt();
+            } else {
+                $initialesAvis = 'SP';
+                $nomAvis = 'Spectateur';
+            }
+
+            $dateAvisTexte = '';
+            if ($unAvis->date_avis !== null) {
+                $dateAvisTexte = $this->formatDateFr($unAvis->date_avis);
+            }
+
+            $avis[] = [
+                'initiales' => $initialesAvis,
+                'nom' => $nomAvis,
+                'dateAvi' => $dateAvisTexte,
+                'noteAvi' => (string) $unAvis->note_spectateur,
+                'avisAvi' => $unAvis->avis_spectateur,
             ];
-        })->all();
+        }
 
         $nbAvis = count($avis);
-        $moyenne = $nbAvis > 0
-            ? number_format((float) $avisModels->avg('note_spectateur'), 1, ',', ' ')
-            : '–';
+        if ($nbAvis > 0) {
+            $moyenneBrute = (float) $avisModels->avg('note_spectateur');
+            $moyenne = number_format($moyenneBrute, 1, ',', ' ');
+        } else {
+            $moyenne = '–';
+        }
 
         return view('film', [
             'film' => $film,
@@ -253,9 +389,15 @@ class PageController extends Controller
         ]);
     }
 
+    /**
+     * Enregistre un nouvel avis spectateur sur un film.
+     */
     public function ajouterAvis(Request $request, string $id): RedirectResponse
     {
-        $film = $this->filmDAO->findById($id) ?? abort(404);
+        $film = $this->filmDAO->findById($id);
+        if ($film === null) {
+            abort(404);
+        }
 
         $validated = $request->validate([
             'note_spectateur' => ['required', 'integer', 'min:1', 'max:5'],
@@ -263,7 +405,7 @@ class PageController extends Controller
         ]);
 
         $compte = $this->getCurrentCompte();
-        if (! $compte) {
+        if ($compte === null) {
             return redirect()->route('connexion')->with('erreur', 'Connecte-toi pour publier un avis.');
         }
 
@@ -277,58 +419,114 @@ class PageController extends Controller
         return redirect()->route('film', $film->id_film)->with('succes', 'Ton avis a bien été enregistré !');
     }
 
+    /**
+     * Affiche la page des offres et tarifs.
+     */
     public function offres(): View
     {
-        $offres = $this->offreDAO->findAll()->map(fn ($o): array => [
-            'idOff' => $o->id_offre,
-            'libelleOff' => $o->libelle_offre,
-            'conditionOff' => $o->condition_offre ?: 'Valable dans tous nos cinémas',
-            'prix' => (float) $o->tarif,
-            'defaut' => 0,
-        ])->all();
+        $offresModeles = $this->offreDAO->findAll();
+        $offres = [];
+
+        foreach ($offresModeles as $offre) {
+            if (! empty($offre->condition_offre)) {
+                $condition = $offre->condition_offre;
+            } else {
+                $condition = 'Valable dans tous nos cinémas';
+            }
+
+            $offres[] = [
+                'idOff' => $offre->id_offre,
+                'libelleOff' => $offre->libelle_offre,
+                'conditionOff' => $condition,
+                'prix' => (float) $offre->tarif,
+                'defaut' => 0,
+            ];
+        }
 
         return view('offres', ['offres' => $offres]);
     }
 
+    /**
+     * Affiche la page de choix des places et tarifs pour une séance.
+     */
     public function reservation(string $id): View
     {
-        $seanceModel = $this->seanceDAO->findByIdWithDetails($id) ?? abort(404);
-        $filmModel = $seanceModel->film ?? abort(404);
-        $cinemaModel = $seanceModel->salle?->cinema;
-        [$c1, $c2] = $filmModel->couleursAffiche();
+        $seanceModel = $this->seanceDAO->findByIdWithDetails($id);
+        if ($seanceModel === null || $seanceModel->film === null) {
+            abort(404);
+        }
+
+        $filmModel = $seanceModel->film;
+        $couleurs = $filmModel->couleursAffiche();
+
+        $idCinema = 'cin-0001';
+        $nomCinema = 'CineForAll';
+        $numeroSalle = 'Salle 1';
+
+        if ($seanceModel->salle !== null) {
+            $numeroSalle = $seanceModel->salle->numero_salle;
+            if ($seanceModel->salle->cinema !== null) {
+                $idCinema = $seanceModel->salle->cinema->id_cinema;
+                $nomCinema = $seanceModel->salle->cinema->nom_cinema;
+            }
+        }
+
+        $dateSeanceTexte = '';
+        if ($seanceModel->date_seance !== null) {
+            $dateSeanceTexte = $this->formatDateFr($seanceModel->date_seance);
+        }
+
+        $langue = 'VF';
+        if (! empty($seanceModel->version)) {
+            $langue = $seanceModel->version;
+        }
 
         $seance = [
             'idSea' => $seanceModel->id_seance,
-            'idCin' => $cinemaModel?->id_cinema ?? 'cin-0001',
+            'idCin' => $idCinema,
             'titreFil' => $filmModel->titre_film,
             'dureeFil' => $filmModel->dureeFormatee(),
-            'c1' => $c1,
-            'c2' => $c2,
+            'c1' => $couleurs[0],
+            'c2' => $couleurs[1],
             'afficheUrl' => $filmModel->afficheUrl(),
-            'dateSea' => $seanceModel->date_seance ? $this->formatDateFr($seanceModel->date_seance) : '',
+            'dateSea' => $dateSeanceTexte,
             'heureSea' => $seanceModel->heure_seance,
-            'langue' => $seanceModel->version ?: 'VF',
-            'nomCin' => $cinemaModel?->nom_cinema ?? 'CineForAll',
-            'numeroSal' => $seanceModel->salle?->numero_salle ?? 'Salle 1',
+            'langue' => $langue,
+            'nomCin' => $nomCinema,
+            'numeroSal' => $numeroSalle,
             'placesDisponiblesSea' => $seanceModel->nbr_places_disponibles,
         ];
 
-        $offres = $this->offreDAO->findAll()->map(fn ($o): array => [
-            'idOff' => $o->id_offre,
-            'libelleOff' => $o->libelle_offre,
-            'conditionOff' => $o->condition_offre ?: 'Valable dans tous nos cinémas',
-            'prix' => (float) $o->tarif,
-            'defaut' => 0,
-        ])->all();
+        $offresModeles = $this->offreDAO->findAll();
+        $offres = [];
+        foreach ($offresModeles as $offre) {
+            if (! empty($offre->condition_offre)) {
+                $condition = $offre->condition_offre;
+            } else {
+                $condition = 'Valable dans tous nos cinémas';
+            }
+
+            $offres[] = [
+                'idOff' => $offre->id_offre,
+                'libelleOff' => $offre->libelle_offre,
+                'conditionOff' => $condition,
+                'prix' => (float) $offre->tarif,
+                'defaut' => 0,
+            ];
+        }
 
         return view('reservation', ['seance' => $seance, 'offres' => $offres]);
     }
 
+    /**
+     * Affiche le récapitulatif de commande et le choix du moyen de paiement.
+     */
     public function commandeRecap(Request $request): View|RedirectResponse
     {
         if ($request->isMethod('post')) {
             $idSeance = (string) $request->input('id_seance', '');
             $places = (array) $request->input('places', []);
+
             $request->session()->put('commande_en_cours', [
                 'id_seance' => $idSeance,
                 'places' => $places,
@@ -336,30 +534,39 @@ class PageController extends Controller
         }
 
         $commande = $this->buildCommandeFromSession($request);
-        if (! $commande) {
+        if ($commande === null) {
             return redirect()->route('seances')->with('erreur', 'Sélectionne d’abord une séance et tes places.');
         }
 
         return view('commande', ['commande' => $commande]);
     }
 
+    /**
+     * Valide la commande, enregistre la réservation en base et décrémente les places.
+     */
     public function confirmation(Request $request): View|RedirectResponse
     {
         $commande = $this->buildCommandeFromSession($request);
-        if (! $commande) {
+        if ($commande === null) {
             return redirect()->route('seances');
         }
 
         if ($request->isMethod('post')) {
-            $compte = $this->getCurrentCompte() ?? $this->compteDAO->findDefaultCompte();
-            $paiementMap = [
-                'carte' => 'Carte bancaire',
-                'paypal' => 'PayPal',
-                'applepay' => 'Apple Pay',
-            ];
-            $moyenPaiement = $paiementMap[$request->input('paiement', 'carte')] ?? 'Carte bancaire';
+            $compte = $this->getCurrentCompte();
+            if ($compte === null) {
+                $compte = $this->compteDAO->findDefaultCompte();
+            }
 
-            if ($compte) {
+            $codePaiement = (string) $request->input('paiement', 'carte');
+            if ($codePaiement === 'paypal') {
+                $moyenPaiement = 'PayPal';
+            } elseif ($codePaiement === 'applepay') {
+                $moyenPaiement = 'Apple Pay';
+            } else {
+                $moyenPaiement = 'Carte bancaire';
+            }
+
+            if ($compte !== null) {
                 try {
                     $reservation = $this->reservationDAO->createReservation(
                         $compte->id_compte,
@@ -384,11 +591,17 @@ class PageController extends Controller
         return view('confirmation', ['commande' => $commande]);
     }
 
+    /**
+     * Affiche le formulaire de connexion.
+     */
     public function connexion(): View
     {
         return view('connexion');
     }
 
+    /**
+     * Vérifie les identifiants et connecte l'utilisateur en session.
+     */
     public function traiterConnexion(Request $request): RedirectResponse
     {
         $validated = $request->validate([
@@ -397,23 +610,30 @@ class PageController extends Controller
         ]);
 
         $compte = $this->compteDAO->authenticate($validated['mailCom'], $validated['mdpCom']);
-        if (! $compte) {
+        if ($compte === null) {
             return back()->withInput()->withErrors([
                 'mailCom' => 'Identifiants incorrects. (Comptes de test : lea.dupont@email.fr / password ou admin.maxime@cineforall.fr / admin123)',
             ]);
         }
 
+        $estAdmin = $this->compteDAO->isAdmin($compte->id_compte);
         $request->session()->put('compte_id', $compte->id_compte);
-        $request->session()->put('is_admin', $this->compteDAO->isAdmin($compte->id_compte));
+        $request->session()->put('is_admin', $estAdmin);
 
         return redirect()->route('compte')->with('succes', 'Bienvenue '.$compte->pre_client.' !');
     }
 
+    /**
+     * Affiche le formulaire d'inscription.
+     */
     public function inscription(): View
     {
         return view('inscription');
     }
 
+    /**
+     * Valide le formulaire et crée un nouveau compte client.
+     */
     public function traiterInscription(Request $request): RedirectResponse
     {
         $validated = $request->validate([
@@ -447,6 +667,9 @@ class PageController extends Controller
         return redirect()->route('compte')->with('succes', 'Ton compte a bien été créé !');
     }
 
+    /**
+     * Déconnecte l'utilisateur en vidant ses informations de session.
+     */
     public function deconnexion(Request $request): RedirectResponse
     {
         $request->session()->forget(['compte_id', 'is_admin', 'commande_en_cours']);
@@ -454,41 +677,90 @@ class PageController extends Controller
         return redirect()->route('accueil')->with('succes', 'Tu es bien déconnecté.');
     }
 
+    /**
+     * Affiche l'espace personnel (informations + historique des réservations).
+     */
     public function compte(): View
     {
-        $compteModel = $this->getCurrentCompte() ?? $this->compteDAO->findDefaultCompte() ?? abort(404);
+        $compteModel = $this->getCurrentCompte();
+        if ($compteModel === null) {
+            $compteModel = $this->compteDAO->findDefaultCompte();
+        }
+        if ($compteModel === null) {
+            abort(404);
+        }
+
         $reservationsModels = $this->reservationDAO->findByCompte($compteModel->id_compte);
 
-        $adresseParts = array_filter([
-            $compteModel->adresse_client,
-            trim(($compteModel->cp_client ?? '').' '.($compteModel->ville_client ?? '')),
-        ]);
+        // Construction de l'adresse complète
+        $morceauxAdresse = [];
+        if (! empty($compteModel->adresse_client)) {
+            $morceauxAdresse[] = $compteModel->adresse_client;
+        }
+        $cpEtVille = trim(((string) $compteModel->cp_client).' '.((string) $compteModel->ville_client));
+        if ($cpEtVille !== '') {
+            $morceauxAdresse[] = $cpEtVille;
+        }
+
+        if (count($morceauxAdresse) > 0) {
+            $adresseTexte = implode(', ', $morceauxAdresse);
+        } else {
+            $adresseTexte = 'Non renseignée';
+        }
+
+        if (! empty($compteModel->portable_client)) {
+            $portableTexte = $compteModel->portable_client;
+        } else {
+            $portableTexte = 'Non renseigné';
+        }
 
         $compte = [
             'initiales' => $compteModel->initiales(),
             'prenom' => $compteModel->pre_client,
             'nom' => $compteModel->nom_client,
             'mail' => $compteModel->mail_compte,
-            'portable' => $compteModel->portable_client ?: 'Non renseigné',
-            'adresse' => $adresseParts !== [] ? implode(', ', $adresseParts) : 'Non renseignée',
+            'portable' => $portableTexte,
+            'adresse' => $adresseTexte,
             'isAdmin' => $compteModel->admin !== null,
         ];
 
-        $reservations = $reservationsModels->map(function ($r): array {
-            $seance = $r->seance;
-            $dateSeance = $seance?->date_seance;
+        $reservations = [];
+        foreach ($reservationsModels as $reservation) {
+            $seance = $reservation->seance;
 
-            return [
-                'idRes' => $r->reference_reservation,
-                'titreFil' => $seance?->film?->titre_film ?? 'Film',
-                'nomCin' => $seance?->salle?->cinema?->nom_cinema ?? 'Cinéma',
-                'dateSea' => $dateSeance ? $dateSeance->format('d/m/Y') : '',
-                'heureSea' => $seance?->heure_seance ?? '',
-                'places' => $r->nbr_places_reservation,
-                'statut' => $r->statut,
-                'avenir' => $dateSeance ? $dateSeance->isFuture() || $dateSeance->isToday() : false,
+            $titreFilm = 'Film';
+            $nomCinema = 'Cinéma';
+            $dateSeanceTexte = '';
+            $heureSeance = '';
+            $estAVenir = false;
+
+            if ($seance !== null) {
+                $heureSeance = $seance->heure_seance;
+                if ($seance->film !== null) {
+                    $titreFilm = $seance->film->titre_film;
+                }
+                if ($seance->salle !== null && $seance->salle->cinema !== null) {
+                    $nomCinema = $seance->salle->cinema->nom_cinema;
+                }
+                if ($seance->date_seance !== null) {
+                    $dateSeanceTexte = $seance->date_seance->format('d/m/Y');
+                    if ($seance->date_seance->isFuture() || $seance->date_seance->isToday()) {
+                        $estAVenir = true;
+                    }
+                }
+            }
+
+            $reservations[] = [
+                'idRes' => $reservation->reference_reservation,
+                'titreFil' => $titreFilm,
+                'nomCin' => $nomCinema,
+                'dateSea' => $dateSeanceTexte,
+                'heureSea' => $heureSeance,
+                'places' => $reservation->nbr_places_reservation,
+                'statut' => $reservation->statut,
+                'avenir' => $estAVenir,
             ];
-        })->all();
+        }
 
         return view('compte', [
             'compte' => $compte,
@@ -499,6 +771,9 @@ class PageController extends Controller
 
     // ==================== ADMINISTRATION ====================
 
+    /**
+     * Liste des films dans le panneau d'administration.
+     */
     public function adminFilms(Request $request): View
     {
         $filters = [
@@ -507,41 +782,75 @@ class PageController extends Controller
             'statut' => $request->query('statut'),
         ];
 
-        $films = $this->filmDAO->findAllForAdmin($filters)->map(fn (Film $f): array => [
-            'idFil' => $f->id_film,
-            'titreFil' => $f->titre_film,
-            'genreFil' => $f->genre ?: '–',
-            'dureeFil' => $f->dureeFormatee(),
-            'dateSortieFil' => $f->date_sortie ? $f->date_sortie->format('d/m/Y') : '–',
-            'publie' => $f->publie,
-        ])->all();
+        $filmsModeles = $this->filmDAO->findAllForAdmin($filters);
+        $films = [];
+
+        foreach ($filmsModeles as $film) {
+            $genreTexte = ! empty($film->genre) ? $film->genre : '–';
+            $dateTexte = $film->date_sortie !== null ? $film->date_sortie->format('d/m/Y') : '–';
+
+            $films[] = [
+                'idFil' => $film->id_film,
+                'titreFil' => $film->titre_film,
+                'genreFil' => $genreTexte,
+                'dureeFil' => $film->dureeFormatee(),
+                'dateSortieFil' => $dateTexte,
+                'publie' => $film->publie,
+            ];
+        }
+
+        $options = $this->filmDAO->getFilterOptions();
 
         return view('admin.films', [
             'films' => $films,
-            'genres' => $this->filmDAO->getFilterOptions()['genres'],
+            'genres' => $options['genres'],
             'filters' => $filters,
             'admin' => true,
         ]);
     }
 
+    /**
+     * Formulaire de création ou de modification d'un film.
+     */
     public function adminFilmForm(?string $id = null): View
     {
         $f = [];
-        if ($id !== null) {
-            $filmModel = $this->filmDAO->findByIdWithDetails($id) ?? abort(404);
-            $real = $filmModel->realisateurs->first();
+        $estModification = ($id !== null);
+
+        if ($estModification) {
+            $filmModel = $this->filmDAO->findByIdWithDetails($id);
+            if ($filmModel === null) {
+                abort(404);
+            }
+
+            $realisateur = $filmModel->realisateurs->first();
+            $nomRealisateur = '';
+            if ($realisateur !== null) {
+                $nomRealisateur = $realisateur->nomComplet();
+            }
+
+            $nomsActeurs = [];
+            foreach ($filmModel->acteurs as $acteur) {
+                $nomsActeurs[] = $acteur->nomComplet();
+            }
+
+            $dateIso = '';
+            if ($filmModel->date_sortie !== null) {
+                $dateIso = $filmModel->date_sortie->format('Y-m-d');
+            }
+
             $f = [
                 'idFil' => $filmModel->id_film,
                 'titreFil' => $filmModel->titre_film,
                 'afficheUrl' => $filmModel->afficheUrl(),
-                'dateSortieIso' => $filmModel->date_sortie ? $filmModel->date_sortie->format('Y-m-d') : '',
+                'dateSortieIso' => $dateIso,
                 'dureeFil' => $filmModel->dureeFormatee(),
                 'genreFil' => $filmModel->genre,
                 'nationaliteFil' => $filmModel->nationalite,
                 'restrictionFil' => $filmModel->restriction,
                 'langueFil' => $filmModel->langue_film,
-                'realisateur' => $real ? $real->nomComplet() : '',
-                'acteurs' => $filmModel->acteurs->map(fn ($a): string => $a->nomComplet())->all(),
+                'realisateur' => $nomRealisateur,
+                'acteurs' => $nomsActeurs,
                 'synopsisFil' => $filmModel->synopsis,
                 'publie' => $filmModel->publie,
             ];
@@ -549,11 +858,14 @@ class PageController extends Controller
 
         return view('admin.film-form', [
             'f' => $f,
-            'modifier' => $id !== null,
+            'modifier' => $estModification,
             'admin' => true,
         ]);
     }
 
+    /**
+     * Enregistre un nouveau film créé depuis l'administration.
+     */
     public function adminFilmStore(Request $request): RedirectResponse
     {
         $validated = $request->validate([
@@ -570,16 +882,17 @@ class PageController extends Controller
             'afficheFil' => ['nullable', 'image', 'max:2048'],
         ]);
 
-        $afficheFilename = null;
+        $nomAffiche = null;
         if ($request->hasFile('afficheFil')) {
-            $file = $request->file('afficheFil');
-            $afficheFilename = time().'_'.preg_replace('/[^a-zA-Z0-9._-]/', '_', $file->getClientOriginalName());
-            $file->move(public_path('IMG'.DIRECTORY_SEPARATOR.'affiche film'), $afficheFilename);
+            $fichier = $request->file('afficheFil');
+            $nomPropre = preg_replace('/[^a-zA-Z0-9._-]/', '_', $fichier->getClientOriginalName());
+            $nomAffiche = time().'_'.$nomPropre;
+            $fichier->move(public_path('IMG'.DIRECTORY_SEPARATOR.'affiche film'), $nomAffiche);
         }
 
         $this->filmDAO->create([
             'titre_film' => $validated['titreFil'],
-            'affiche_film' => $afficheFilename,
+            'affiche_film' => $nomAffiche,
             'date_sortie' => $validated['dateSortieFil'] ?? null,
             'duree' => $this->parseDurationInput($validated['dureeFil']),
             'genre' => $validated['genreFil'] ?? null,
@@ -595,9 +908,15 @@ class PageController extends Controller
         return redirect()->route('admin.films')->with('succes', 'Le film a bien été ajouté.');
     }
 
+    /**
+     * Enregistre les modifications d'un film existant.
+     */
     public function adminFilmUpdate(Request $request, string $id): RedirectResponse
     {
-        $film = $this->filmDAO->findById($id) ?? abort(404);
+        $film = $this->filmDAO->findById($id);
+        if ($film === null) {
+            abort(404);
+        }
 
         $validated = $request->validate([
             'titreFil' => ['required', 'string', 'max:255'],
@@ -613,16 +932,17 @@ class PageController extends Controller
             'afficheFil' => ['nullable', 'image', 'max:2048'],
         ]);
 
-        $afficheFilename = $film->affiche_film;
+        $nomAffiche = $film->affiche_film;
         if ($request->hasFile('afficheFil')) {
-            $file = $request->file('afficheFil');
-            $afficheFilename = time().'_'.preg_replace('/[^a-zA-Z0-9._-]/', '_', $file->getClientOriginalName());
-            $file->move(public_path('IMG'.DIRECTORY_SEPARATOR.'affiche film'), $afficheFilename);
+            $fichier = $request->file('afficheFil');
+            $nomPropre = preg_replace('/[^a-zA-Z0-9._-]/', '_', $fichier->getClientOriginalName());
+            $nomAffiche = time().'_'.$nomPropre;
+            $fichier->move(public_path('IMG'.DIRECTORY_SEPARATOR.'affiche film'), $nomAffiche);
         }
 
         $this->filmDAO->update($film, [
             'titre_film' => $validated['titreFil'],
-            'affiche_film' => $afficheFilename,
+            'affiche_film' => $nomAffiche,
             'date_sortie' => $validated['dateSortieFil'] ?? null,
             'duree' => $this->parseDurationInput($validated['dureeFil']),
             'genre' => $validated['genreFil'] ?? null,
@@ -637,6 +957,9 @@ class PageController extends Controller
         return redirect()->route('admin.films')->with('succes', 'Le film a bien été mis à jour.');
     }
 
+    /**
+     * Supprime un film depuis l'administration.
+     */
     public function adminFilmDelete(string $id): RedirectResponse
     {
         $this->filmDAO->delete($id);
@@ -644,6 +967,9 @@ class PageController extends Controller
         return redirect()->route('admin.films')->with('succes', 'Le film a bien été supprimé.');
     }
 
+    /**
+     * Liste des cinémas dans le panneau d'administration.
+     */
     public function adminCinemas(Request $request): View
     {
         $filters = [
@@ -654,9 +980,11 @@ class PageController extends Controller
         ];
 
         $paginator = $this->cinemaDAO->searchAndPaginate($filters, 20);
-        $cinemas = collect($paginator->items())
-            ->map(fn (Cinema $c): array => $this->formatCinemaCard($c))
-            ->all();
+
+        $cinemas = [];
+        foreach ($paginator->items() as $cinema) {
+            $cinemas[] = $this->formatCinemaCard($cinema);
+        }
 
         return view('admin.cinemas', [
             'cinemas' => $cinemas,
@@ -667,6 +995,9 @@ class PageController extends Controller
         ]);
     }
 
+    /**
+     * Formulaire de création ou de modification d'un cinéma.
+     */
     public function adminCinemaForm(?string $id = null): View
     {
         $c = [
@@ -682,30 +1013,44 @@ class PageController extends Controller
             'ouvertCin' => true,
             'presentationCin' => '',
         ];
-        $salles = [['idSal' => '1', 'numeroSal' => 'Salle 1', 'capaciteSal' => 150]];
+        $salles = [
+            ['idSal' => '1', 'numeroSal' => 'Salle 1', 'capaciteSal' => 150],
+        ];
 
-        if ($id !== null) {
-            $cinemaModel = $this->cinemaDAO->findById($id) ?? abort(404);
+        $estModification = ($id !== null);
+        if ($estModification) {
+            $cinemaModel = $this->cinemaDAO->findById($id);
+            if ($cinemaModel === null) {
+                abort(404);
+            }
+
             $c = $this->formatCinemaCard($cinemaModel);
-            $salles = $cinemaModel->salles->map(fn ($s): array => [
-                'idSal' => $s->id_salle,
-                'numeroSal' => $s->numero_salle,
-                'capaciteSal' => $s->nbr_places,
-            ])->all();
 
-            if ($salles === []) {
-                $salles = [['idSal' => '1', 'numeroSal' => 'Salle 1', 'capaciteSal' => 150]];
+            $salles = [];
+            foreach ($cinemaModel->salles as $salle) {
+                $salles[] = [
+                    'idSal' => $salle->id_salle,
+                    'numeroSal' => $salle->numero_salle,
+                    'capaciteSal' => $salle->nbr_places,
+                ];
+            }
+
+            if (count($salles) === 0) {
+                $salles[] = ['idSal' => '1', 'numeroSal' => 'Salle 1', 'capaciteSal' => 150];
             }
         }
 
         return view('admin.cinema-form', [
             'c' => $c,
             'salles' => $salles,
-            'modifier' => $id !== null,
+            'modifier' => $estModification,
             'admin' => true,
         ]);
     }
 
+    /**
+     * Enregistre un nouveau cinéma créé depuis l'administration.
+     */
     public function adminCinemaStore(Request $request): RedirectResponse
     {
         $validated = $request->validate([
@@ -720,6 +1065,8 @@ class PageController extends Controller
             'presentationCin' => ['nullable', 'string'],
         ]);
 
+        $capacites = (array) $request->input('capaciteSal', [150]);
+
         $this->cinemaDAO->create([
             'nom_cinema' => $validated['nomCin'],
             'ville_cinema' => $validated['villeCin'],
@@ -731,14 +1078,20 @@ class PageController extends Controller
             'heure_fermeture' => $validated['heureFermetureCin'] ?? '23:00',
             'ouvert_ferme' => $request->boolean('ouvertFermeCin'),
             'presentation_cinema' => $validated['presentationCin'] ?? null,
-        ], (array) $request->input('capaciteSal', [150]));
+        ], $capacites);
 
         return redirect()->route('admin.cinemas')->with('succes', 'Le cinéma a bien été créé.');
     }
 
+    /**
+     * Enregistre les modifications d'un cinéma existant.
+     */
     public function adminCinemaUpdate(Request $request, string $id): RedirectResponse
     {
-        $cinema = $this->cinemaDAO->findById($id) ?? abort(404);
+        $cinema = $this->cinemaDAO->findById($id);
+        if ($cinema === null) {
+            abort(404);
+        }
 
         $validated = $request->validate([
             'nomCin' => ['required', 'string', 'max:255'],
@@ -752,6 +1105,8 @@ class PageController extends Controller
             'presentationCin' => ['nullable', 'string'],
         ]);
 
+        $capacites = (array) $request->input('capaciteSal', []);
+
         $this->cinemaDAO->update($cinema, [
             'nom_cinema' => $validated['nomCin'],
             'ville_cinema' => $validated['villeCin'],
@@ -763,11 +1118,14 @@ class PageController extends Controller
             'heure_fermeture' => $validated['heureFermetureCin'] ?? '23:00',
             'ouvert_ferme' => $request->boolean('ouvertFermeCin'),
             'presentation_cinema' => $validated['presentationCin'] ?? null,
-        ], (array) $request->input('capaciteSal', []));
+        ], $capacites);
 
         return redirect()->route('admin.cinemas')->with('succes', 'Le cinéma a bien été mis à jour.');
     }
 
+    /**
+     * Supprime un cinéma depuis l'administration.
+     */
     public function adminCinemaDelete(string $id): RedirectResponse
     {
         $this->cinemaDAO->delete($id);
@@ -775,8 +1133,11 @@ class PageController extends Controller
         return redirect()->route('admin.cinemas')->with('succes', 'Le cinéma a bien été supprimé.');
     }
 
-    // ==================== HELPERS DE FORMATAGE ====================
+    // ==================== FONCTIONS UTILITAIRES ====================
 
+    /**
+     * Récupère le compte actuellement connecté en session (ou null si visiteur).
+     */
     private function getCurrentCompte(): ?Compte
     {
         $compteId = session('compte_id');
@@ -788,67 +1149,95 @@ class PageController extends Controller
     }
 
     /**
+     * Transforme un objet Film en tableau prêt pour les cartes Blade.
+     *
      * @return array<string, mixed>
      */
     private function formatFilmCard(Film $film): array
     {
-        [$c1, $c2] = $film->couleursAffiche();
+        $couleurs = $film->couleursAffiche();
+
+        $genre = 'Film';
+        if (! empty($film->genre)) {
+            $genre = $film->genre;
+        }
+
+        $restriction = 'Tous publics';
+        if (! empty($film->restriction)) {
+            $restriction = $film->restriction;
+        }
 
         return [
             'idFil' => $film->id_film,
             'titreFil' => $film->titre_film,
             'afficheFil' => $film->affiche_film,
             'afficheUrl' => $film->afficheUrl(),
-            'genreFil' => $film->genre ?: 'Film',
+            'genreFil' => $genre,
             'dureeFil' => $film->dureeFormatee(),
-            'restrictionFil' => $film->restriction ?: 'Tous publics',
-            'c1' => $c1,
-            'c2' => $c2,
+            'restrictionFil' => $restriction,
+            'c1' => $couleurs[0],
+            'c2' => $couleurs[1],
         ];
     }
 
     /**
+     * Transforme un objet Cinema en tableau prêt pour les cartes Blade.
+     *
      * @return array<string, mixed>
      */
     private function formatCinemaCard(Cinema $cinema): array
     {
+        $rue = ! empty($cinema->rue_cinema) ? $cinema->rue_cinema : 'Adresse non précisée';
+        $accessibilite = ! empty($cinema->accessibilite) ? $cinema->accessibilite : 'Accessible PMR';
+        $ouverture = ! empty($cinema->heure_ouverture) ? $cinema->heure_ouverture : '10:00';
+        $fermeture = ! empty($cinema->heure_fermeture) ? $cinema->heure_fermeture : '23:00';
+        $telephone = ! empty($cinema->tel_cinema) ? $cinema->tel_cinema : '';
+        $presentation = ! empty($cinema->presentation_cinema) ? $cinema->presentation_cinema : '';
+
         return [
             'idCin' => $cinema->id_cinema,
             'nomCin' => $cinema->nom_cinema,
             'villeCin' => $cinema->ville_cinema,
             'depCin' => $cinema->departementLabel(),
-            'rueCin' => $cinema->rue_cinema ?: 'Adresse non précisée',
+            'rueCin' => $rue,
             'codePostalCin' => $cinema->code_postal,
             'nbSallesCin' => $cinema->nombre_salles,
-            'accessibiliteCin' => $cinema->accessibilite ?: 'Accessible PMR',
+            'accessibiliteCin' => $accessibilite,
             'horairesCin' => $cinema->horairesFormates(),
-            'ouvertureCin' => $cinema->heure_ouverture ?: '10:00',
-            'fermetureCin' => $cinema->heure_fermeture ?: '23:00',
+            'ouvertureCin' => $ouverture,
+            'fermetureCin' => $fermeture,
             'ouvertCin' => (bool) $cinema->ouvert_ferme,
-            'telCin' => $cinema->tel_cinema ?: '',
-            'presentationCin' => $cinema->presentation_cinema ?: '',
+            'telCin' => $telephone,
+            'presentationCin' => $presentation,
             'c1' => '#6a6a77',
             'c2' => '#2c2c34',
         ];
     }
 
     /**
+     * Transforme une liste de dates YYYY-MM-DD en vignettes [Jour, Numéro, ISO].
+     *
      * @param  list<string>  $dates
      * @return list<array{0: string, 1: string, 2: string}>
      */
     private function formatJours(array $dates): array
     {
         $joursNoms = ['DIM', 'LUN', 'MAR', 'MER', 'JEU', 'VEN', 'SAM'];
-        $result = [];
+        $resultat = [];
 
-        foreach ($dates as $iso) {
-            $carbon = Carbon::parse($iso);
-            $result[] = [$joursNoms[$carbon->dayOfWeek], $carbon->format('d'), $iso];
+        foreach ($dates as $dateIso) {
+            $carbon = Carbon::parse($dateIso);
+            $nomJour = $joursNoms[$carbon->dayOfWeek];
+            $numeroJour = $carbon->format('d');
+            $resultat[] = [$nomJour, $numeroJour, $dateIso];
         }
 
-        return $result;
+        return $resultat;
     }
 
+    /**
+     * Formate une date Carbon en français (ex: "18 décembre 2026").
+     */
     private function formatDateFr(Carbon $date): string
     {
         $mois = [
@@ -857,63 +1246,109 @@ class PageController extends Controller
             9 => 'septembre', 10 => 'octobre', 11 => 'novembre', 12 => 'décembre',
         ];
 
-        return $date->day.' '.($mois[$date->month] ?? '').' '.$date->year;
+        $nomMois = '';
+        if (isset($mois[$date->month])) {
+            $nomMois = $mois[$date->month];
+        }
+
+        return $date->day.' '.$nomMois.' '.$date->year;
     }
 
     /**
+     * Reconstruit le détail de la commande (lignes et prix total) depuis la session.
+     *
      * @return ?array<string, mixed>
      */
     private function buildCommandeFromSession(Request $request): ?array
     {
         $sessionData = $request->session()->get('commande_en_cours');
-        $idSeance = $sessionData['id_seance'] ?? null;
 
-        $seanceModel = is_string($idSeance) && $idSeance !== ''
-            ? $this->seanceDAO->findByIdWithDetails($idSeance)
-            : Seance::query()->with(['film', 'salle.cinema'])->first();
+        $idSeance = null;
+        if (is_array($sessionData) && ! empty($sessionData['id_seance'])) {
+            $idSeance = (string) $sessionData['id_seance'];
+        }
 
-        if (! $seanceModel || ! $seanceModel->film) {
+        if ($idSeance !== null) {
+            $seanceModel = $this->seanceDAO->findByIdWithDetails($idSeance);
+        } else {
+            $seanceModel = Seance::query()->with(['film', 'salle.cinema'])->first();
+        }
+
+        if ($seanceModel === null || $seanceModel->film === null) {
             return null;
         }
 
-        $places = (array) ($sessionData['places'] ?? []);
-        $offres = $this->offreDAO->findAll();
+        $places = [];
+        if (is_array($sessionData) && isset($sessionData['places'])) {
+            $places = (array) $sessionData['places'];
+        }
 
+        $offres = $this->offreDAO->findAll();
         $lignes = [];
         $total = 0.0;
         $totalPlaces = 0;
-        $primaryOffreId = $offres->first()?->id_offre ?? 'off-0001';
+
+        $primaryOffreId = 'off-0001';
+        $premiereOffre = $offres->first();
+        if ($premiereOffre !== null) {
+            $primaryOffreId = $premiereOffre->id_offre;
+        }
 
         foreach ($offres as $offre) {
-            $q = (int) ($places[$offre->id_offre] ?? 0);
-            if ($q > 0) {
+            $quantite = 0;
+            if (isset($places[$offre->id_offre])) {
+                $quantite = (int) $places[$offre->id_offre];
+            }
+
+            if ($quantite > 0) {
                 if ($totalPlaces === 0) {
                     $primaryOffreId = $offre->id_offre;
                 }
-                $sousTotal = $q * (float) $offre->tarif;
+
+                $sousTotal = $quantite * (float) $offre->tarif;
                 $lignes[] = [
-                    'quantite' => $q,
+                    'quantite' => $quantite,
                     'libelleOff' => $offre->libelle_offre,
                     'montant' => number_format($sousTotal, 2, ',', ' '),
                 ];
-                $total += $sousTotal;
-                $totalPlaces += $q;
+
+                $total = $total + $sousTotal;
+                $totalPlaces = $totalPlaces + $quantite;
             }
         }
 
-        if ($totalPlaces === 0 && $offres->isNotEmpty()) {
-            $first = $offres->first();
-            $primaryOffreId = $first->id_offre;
-            $total = (float) $first->tarif;
+        // Si aucune place n'a été envoyée, on met 1 place au premier tarif par défaut
+        if ($totalPlaces === 0 && $premiereOffre !== null) {
+            $primaryOffreId = $premiereOffre->id_offre;
+            $total = (float) $premiereOffre->tarif;
             $totalPlaces = 1;
             $lignes[] = [
                 'quantite' => 1,
-                'libelleOff' => $first->libelle_offre,
+                'libelleOff' => $premiereOffre->libelle_offre,
                 'montant' => number_format($total, 2, ',', ' '),
             ];
         }
 
-        [$c1, $c2] = $seanceModel->film->couleursAffiche();
+        $couleurs = $seanceModel->film->couleursAffiche();
+
+        $nomCinema = 'CineForAll';
+        $numeroSalle = 'Salle 1';
+        if ($seanceModel->salle !== null) {
+            $numeroSalle = $seanceModel->salle->numero_salle;
+            if ($seanceModel->salle->cinema !== null) {
+                $nomCinema = $seanceModel->salle->cinema->nom_cinema;
+            }
+        }
+
+        $dateTexte = '';
+        if ($seanceModel->date_seance !== null) {
+            $dateTexte = $this->formatDateFr($seanceModel->date_seance);
+        }
+
+        $langue = 'VF';
+        if (! empty($seanceModel->version)) {
+            $langue = $seanceModel->version;
+        }
 
         return [
             'idRes' => 'EN-ATTENTE',
@@ -921,28 +1356,43 @@ class PageController extends Controller
             'primaryOffreId' => $primaryOffreId,
             'totalPlaces' => $totalPlaces,
             'titreFil' => $seanceModel->film->titre_film,
-            'c1' => $c1,
-            'c2' => $c2,
+            'c1' => $couleurs[0],
+            'c2' => $couleurs[1],
             'afficheUrl' => $seanceModel->film->afficheUrl(),
-            'nomCin' => $seanceModel->salle?->cinema?->nom_cinema ?? 'CineForAll',
-            'numeroSal' => $seanceModel->salle?->numero_salle ?? 'Salle 1',
-            'dateSea' => $seanceModel->date_seance ? $this->formatDateFr($seanceModel->date_seance) : '',
+            'nomCin' => $nomCinema,
+            'numeroSal' => $numeroSalle,
+            'dateSea' => $dateTexte,
             'heureSea' => $seanceModel->heure_seance,
-            'langue' => $seanceModel->version ?: 'VF',
+            'langue' => $langue,
             'lignes' => $lignes,
             'total' => number_format($total, 2, ',', ' '),
         ];
     }
 
+    /**
+     * Convertit une durée saisie (ex: "2h15" ou "135") en nombre entier de minutes.
+     */
     private function parseDurationInput(string $raw): int
     {
-        $raw = trim($raw);
-        if (preg_match('/^(\d+)\s*h\s*(\d{0,2})$/i', $raw, $m)) {
-            return ((int) $m[1] * 60) + (int) ($m[2] ?: 0);
+        $texte = trim($raw);
+
+        if (preg_match('/^(\d+)\s*h\s*(\d{0,2})$/i', $texte, $correspondances)) {
+            $heures = (int) $correspondances[1];
+            $minutes = 0;
+            if (! empty($correspondances[2])) {
+                $minutes = (int) $correspondances[2];
+            }
+
+            return ($heures * 60) + $minutes;
         }
 
-        $minutes = (int) preg_replace('/\D+/', '', $raw);
+        $chiffresUniquement = preg_replace('/\D+/', '', $texte);
+        $minutesTotal = (int) $chiffresUniquement;
 
-        return $minutes > 0 ? $minutes : 120;
+        if ($minutesTotal > 0) {
+            return $minutesTotal;
+        }
+
+        return 120;
     }
 }

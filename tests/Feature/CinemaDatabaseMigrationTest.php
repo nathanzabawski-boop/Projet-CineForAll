@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use Database\Seeders\AjoutFilmsSeeder;
 use Database\Seeders\CinemaFranceSeeder;
 use Database\Seeders\DonneSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
@@ -69,8 +71,22 @@ class CinemaDatabaseMigrationTest extends TestCase
             'code_postal' => '75002',
         ]);
 
-        // Vérifie l'idempotence (relancer le seeder ne crée ni erreur ni doublon)
+        // Vérifie l'import des films, acteurs et réalisateurs supplémentaires (ajout 100 film.txt)
+        $this->seed(AjoutFilmsSeeder::class);
+
+        $this->assertGreaterThan(50, DB::table('film')->count());
+        $this->assertGreaterThan(50, DB::table('realisateur')->count());
+        $this->assertGreaterThan(150, DB::table('acteur')->count());
+        $this->assertDatabaseHas('film', [
+            'id_film' => 'flm-0011',
+            'titre_film' => 'Inception',
+        ]);
+
+        // Vérifie l'idempotence (relancer les seeders ne crée ni erreur ni doublon)
+        $nombreFilmsAvant = DB::table('film')->count();
         $this->seed(DonneSeeder::class);
+        $this->seed(AjoutFilmsSeeder::class);
         $this->assertDatabaseCount('cinema', 2072);
+        $this->assertDatabaseCount('film', $nombreFilmsAvant);
     }
 }
