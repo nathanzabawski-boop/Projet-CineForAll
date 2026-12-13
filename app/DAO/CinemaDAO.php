@@ -48,7 +48,7 @@ class CinemaDAO
     /**
      * Recherche, filtre, trie et pagine tous les cinémas de la base.
      *
-     * @param  array{q?: ?string, departement?: ?string, pmr?: ?string, tri?: ?string, statut?: ?string}  $filters
+     * @param  array{q?: ?string, region?: ?string, pmr?: ?string, tri?: ?string, statut?: ?string}  $filters
      */
     public function searchAndPaginate(array $filters = [], int $perPage = 24): LengthAwarePaginator
     {
@@ -65,10 +65,20 @@ class CinemaDAO
             });
         }
 
-        // 2. Filtre par département (les 2 premiers chiffres du code postal)
-        if (! empty($filters['departement'])) {
-            $departement = trim((string) $filters['departement']);
-            $query->where('code_postal', 'like', $departement.'%');
+        // 2. Filtre par région (les codes postaux des départements de cette région)
+        if (! empty($filters['region'])) {
+            $nomRegion = trim((string) $filters['region']);
+            $regions = Cinema::regionsDepartements();
+
+            if (isset($regions[$nomRegion])) {
+                $codesDepartements = $regions[$nomRegion];
+
+                $query->where(function ($sousRequete) use ($codesDepartements): void {
+                    foreach ($codesDepartements as $codeDep) {
+                        $sousRequete->orWhere('code_postal', 'like', $codeDep.'%');
+                    }
+                });
+            }
         }
 
         // 3. Filtre d'accessibilité PMR
@@ -102,6 +112,53 @@ class CinemaDAO
         }
 
         return $query->paginate($perPage)->withQueryString();
+    }
+
+    /**
+     * Retourne les régions françaises ayant des cinémas, triées par nombre décroissant.
+     *
+     * @return list<array{nom: string, count: int}>
+     */
+    public function getRegionsAvecCompteur(): array
+    {
+        $lignes = DB::table('cinema')
+            ->selectRaw('SUBSTR(code_postal, 1, 2) as dep_code, COUNT(*) as total')
+            ->where('code_postal', '!=', '')
+            ->groupByRaw('SUBSTR(code_postal, 1, 2)')
+            ->get();
+
+        $regions = Cinema::regionsDepartements();
+        $compteursParRegion = [];
+
+        foreach ($regions as $nomRegion => $codesDepartements) {
+            $compteursParRegion[$nomRegion] = 0;
+        }
+
+        foreach ($lignes as $ligne) {
+            $codeDep = (string) $ligne->dep_code;
+            $totalDep = (int) $ligne->total;
+
+            foreach ($regions as $nomRegion => $codesDepartements) {
+                if (in_array($codeDep, $codesDepartements, true)) {
+                    $compteursParRegion[$nomRegion] = $compteursParRegion[$nomRegion] + $totalDep;
+                    break;
+                }
+            }
+        }
+
+        arsort($compteursParRegion);
+
+        $resultat = [];
+        foreach ($compteursParRegion as $nomRegion => $total) {
+            if ($total > 0) {
+                $resultat[] = [
+                    'nom' => $nomRegion,
+                    'count' => $total,
+                ];
+            }
+        }
+
+        return $resultat;
     }
 
     /**

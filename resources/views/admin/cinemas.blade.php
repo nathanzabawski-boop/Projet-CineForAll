@@ -16,11 +16,11 @@
   @endif
   <form class="barre-outils" action="{{ route('admin.cinemas') }}" method="get">
     <div class="champ champ-large"><label class="sr-only" for="q">Rechercher</label><input id="q" name="q" type="search" value="{{ $filters['q'] ?? '' }}" placeholder="Rechercher un cinéma, une ville, un code postal…"></div>
-    <div class="champ"><label class="sr-only" for="departement">Département</label>
-      <select id="departement" name="departement" onchange="this.form.submit()">
-        <option value="">Département</option>
-        @foreach ($departements as $dep)
-          <option value="{{ $dep['code'] }}" @selected(($filters['departement'] ?? '') === $dep['code'])>{{ $dep['nom'] }} ({{ $dep['code'] }})</option>
+    <div class="champ"><label class="sr-only" for="region">Région</label>
+      <select id="region" name="region" onchange="this.form.submit()">
+        <option value="">Toutes les régions</option>
+        @foreach ($regions as $reg)
+          <option value="{{ $reg['nom'] }}" @selected(($filters['region'] ?? '') === $reg['nom'])>{{ $reg['nom'] }} ({{ $reg['count'] }})</option>
         @endforeach
       </select>
     </div>

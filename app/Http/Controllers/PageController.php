@@ -53,6 +53,7 @@ class PageController extends Controller
 
         return view('accueil', [
             'films' => $films,
+            'nombreFilms' => count($films),
             'cinemas' => $cinemas,
             'villes' => $villes,
             'totalCinemas' => $totalCinemas,
@@ -90,7 +91,7 @@ class PageController extends Controller
     }
 
     /**
-     * Affiche l'annuaire des cinémas avec recherche, filtre par département/PMR et pagination.
+     * Affiche l'annuaire des cinémas avec recherche, filtre par région/PMR et pagination.
      */
     public function cinemas(Request $request): View
     {
@@ -101,7 +102,7 @@ class PageController extends Controller
 
         $filters = [
             'q' => $recherche,
-            'departement' => $request->query('departement'),
+            'region' => $request->query('region'),
             'pmr' => $request->query('pmr'),
             'tri' => $request->query('tri'),
         ];
@@ -117,7 +118,7 @@ class PageController extends Controller
             'cinemas' => $cinemas,
             'paginator' => $paginator,
             'totalCinemas' => $this->cinemaDAO->countAll(),
-            'departements' => $this->cinemaDAO->getTopDepartements(12),
+            'regions' => $this->cinemaDAO->getRegionsAvecCompteur(),
             'filters' => $filters,
         ]);
     }
@@ -974,7 +975,7 @@ class PageController extends Controller
     {
         $filters = [
             'q' => $request->query('q'),
-            'departement' => $request->query('departement'),
+            'region' => $request->query('region'),
             'statut' => $request->query('statut'),
             'tri' => 'reseau',
         ];
@@ -989,7 +990,7 @@ class PageController extends Controller
         return view('admin.cinemas', [
             'cinemas' => $cinemas,
             'paginator' => $paginator,
-            'departements' => $this->cinemaDAO->getTopDepartements(20),
+            'regions' => $this->cinemaDAO->getRegionsAvecCompteur(),
             'filters' => $filters,
             'admin' => true,
         ]);
@@ -1199,6 +1200,7 @@ class PageController extends Controller
             'nomCin' => $cinema->nom_cinema,
             'villeCin' => $cinema->ville_cinema,
             'depCin' => $cinema->departementLabel(),
+            'regionCin' => $cinema->regionNom(),
             'rueCin' => $rue,
             'codePostalCin' => $cinema->code_postal,
             'nbSallesCin' => $cinema->nombre_salles,

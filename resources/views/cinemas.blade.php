@@ -11,11 +11,11 @@
       <div class="champ champ-large"><label class="sr-only" for="q">Rechercher</label>
         <input id="q" name="q" type="search" placeholder="Rechercher une ville, un cinéma, un code postal…" value="{{ $filters['q'] ?? '' }}">
       </div>
-      <div class="champ"><label class="sr-only" for="departement">Département</label>
-        <select id="departement" name="departement" onchange="this.form.submit()">
-          <option value="">Tous les départements</option>
-          @foreach ($departements as $dep)
-            <option value="{{ $dep['code'] }}" @selected(($filters['departement'] ?? '') === $dep['code'])>{{ $dep['nom'] }} ({{ $dep['code'] }})</option>
+      <div class="champ"><label class="sr-only" for="region">Région</label>
+        <select id="region" name="region" onchange="this.form.submit()">
+          <option value="">Toutes les régions</option>
+          @foreach ($regions as $reg)
+            <option value="{{ $reg['nom'] }}" @selected(($filters['region'] ?? '') === $reg['nom'])>{{ $reg['nom'] }} ({{ $reg['count'] }})</option>
           @endforeach
         </select>
       </div>
@@ -35,9 +35,9 @@
       </div>
     </form>
     <div class="puces">
-      <a class="puce @if(empty($filters['departement'])) actif @endif" href="{{ route('cinemas') }}">Tous <small>{{ number_format($totalCinemas, 0, ',', ' ') }}</small></a>
-      @foreach ($departements as $dep)
-        <a class="puce @if(($filters['departement'] ?? '') === $dep['code']) actif @endif" href="{{ route('cinemas', array_filter(array_merge($filters, ['departement' => $dep['code']]))) }}">{{ $dep['nom'] }} <small>{{ $dep['count'] }}</small></a>
+      <a class="puce @if(empty($filters['region'])) actif @endif" href="{{ route('cinemas') }}">Tous <small>{{ number_format($totalCinemas, 0, ',', ' ') }}</small></a>
+      @foreach ($regions as $reg)
+        <a class="puce @if(($filters['region'] ?? '') === $reg['nom']) actif @endif" href="{{ route('cinemas', array_filter(array_merge($filters, ['region' => $reg['nom']]))) }}">{{ $reg['nom'] }} <small>{{ $reg['count'] }}</small></a>
       @endforeach
     </div>
   </div>

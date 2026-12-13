@@ -40,6 +40,11 @@ class FilmIndexTest extends TestCase
             ->assertOk()
             ->assertSee('CineForAll Lyon Part-Dieu');
 
+        $this->get('/cinemas?region=Auvergne-Rh%C3%B4ne-Alpes')
+            ->assertOk()
+            ->assertSee('Auvergne-Rhône-Alpes')
+            ->assertSee('CineForAll Lyon Part-Dieu');
+
         $this->get('/cinemas/cin-0001')
             ->assertOk()
             ->assertSee('CineForAll Lyon Part-Dieu')
