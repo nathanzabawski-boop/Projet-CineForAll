@@ -377,6 +377,12 @@ class PageController extends Controller
             $moyenne = '–';
         }
 
+        $compteConnecte = $this->getCurrentCompte();
+        $aDejaNote = false;
+        if ($compteConnecte !== null) {
+            $aDejaNote = $this->avisDAO->clientADejaNote($filmModel->id_film, $compteConnecte->id_compte);
+        }
+
         return view('film', [
             'film' => $film,
             'jours' => $this->formatJours($dates),
@@ -387,11 +393,11 @@ class PageController extends Controller
             'avis' => $avis,
             'nbAvis' => $nbAvis,
             'moyenneNote' => $moyenne,
+            'aDejaNote' => $aDejaNote,
         ]);
     }
 
     /**
-     * Enregistre un nouvel avis spectateur sur un film.
      */
     public function ajouterAvis(Request $request, string $id): RedirectResponse
     {
@@ -400,15 +406,21 @@ class PageController extends Controller
             abort(404);
         }
 
-        $validated = $request->validate([
-            'note_spectateur' => ['required', 'integer', 'min:1', 'max:5'],
-            'avis_spectateur' => ['required', 'string', 'min:5', 'max:1000'],
-        ]);
-
         $compte = $this->getCurrentCompte();
         if ($compte === null) {
             return redirect()->route('connexion')->with('erreur', 'Connecte-toi pour publier un avis.');
         }
+
+        // 1 seul avis autorisé par client et par film
+        if ($this->avisDAO->clientADejaNote($film->id_film, $compte->id_compte)) {
+            return redirect()->route('film', $film->id_film)
+                ->with('erreur', 'Tu as déjà publié un avis sur ce film (un seul avis autorisé par film).');
+        }
+
+        $validated = $request->validate([
+            'note_spectateur' => ['required', 'integer', 'min:1', 'max:5'],
+            'avis_spectateur' => ['required', 'string', 'min:5', 'max:1000'],
+        ]);
 
         $this->avisDAO->create(
             $film->id_film,
@@ -448,13 +460,22 @@ class PageController extends Controller
     }
 
     /**
-     * Affiche la page de choix des places et tarifs pour une séance.
+     * Affiche la page de choix des places et tarifs pour une séance .
      */
-    public function reservation(string $id): View
+    public function reservation(Request $request, string $id): View|RedirectResponse
     {
         $seanceModel = $this->seanceDAO->findByIdWithDetails($id);
         if ($seanceModel === null || $seanceModel->film === null) {
             abort(404);
+        }
+
+        // un visiteur non connecté est redirigé vers /connexion avec mémorisation de la séance
+        $compteConnecte = $this->getCurrentCompte();
+        if ($compteConnecte === null) {
+            $request->session()->put('reservation_seance_id', $seanceModel->id_seance);
+
+            return redirect()->route('connexion')
+                ->with('erreur', 'Connecte-toi ou crée un compte pour réserver cette séance.');
         }
 
         $filmModel = $seanceModel->film;
@@ -524,6 +545,16 @@ class PageController extends Controller
      */
     public function commandeRecap(Request $request): View|RedirectResponse
     {
+        if ($this->getCurrentCompte() === null) {
+            $idSeanceDemandee = (string) $request->input('id_seance', '');
+            if ($idSeanceDemandee !== '') {
+                $request->session()->put('reservation_seance_id', $idSeanceDemandee);
+            }
+
+            return redirect()->route('connexion')
+                ->with('erreur', 'Connecte-toi pour poursuivre ta réservation.');
+        }
+
         if ($request->isMethod('post')) {
             $idSeance = (string) $request->input('id_seance', '');
             $places = (array) $request->input('places', []);
@@ -547,6 +578,11 @@ class PageController extends Controller
      */
     public function confirmation(Request $request): View|RedirectResponse
     {
+        if ($this->getCurrentCompte() === null) {
+            return redirect()->route('connexion')
+                ->with('erreur', 'Connecte-toi pour finaliser ta réservation.');
+        }
+
         $commande = $this->buildCommandeFromSession($request);
         if ($commande === null) {
             return redirect()->route('seances');
@@ -621,6 +657,13 @@ class PageController extends Controller
         $request->session()->put('compte_id', $compte->id_compte);
         $request->session()->put('is_admin', $estAdmin);
 
+        // Si le visiteur venait d'un horaire de séance, on le ramène directement au tunnel
+        $seanceEnAttente = $request->session()->pull('reservation_seance_id');
+        if (! empty($seanceEnAttente)) {
+            return redirect()->route('reservation', $seanceEnAttente)
+                ->with('succes', 'Bienvenue '.$compte->pre_client.' ! Tu peux poursuivre ta réservation.');
+        }
+
         return redirect()->route('compte')->with('succes', 'Bienvenue '.$compte->pre_client.' !');
     }
 
@@ -665,6 +708,13 @@ class PageController extends Controller
         $request->session()->put('compte_id', $compte->id_compte);
         $request->session()->put('is_admin', false);
 
+        // Si le visiteur venait d'un horaire de séance, on le ramène directement au tunnel
+        $seanceEnAttente = $request->session()->pull('reservation_seance_id');
+        if (! empty($seanceEnAttente)) {
+            return redirect()->route('reservation', $seanceEnAttente)
+                ->with('succes', 'Ton compte a bien été créé ! Tu peux poursuivre ta réservation.');
+        }
+
         return redirect()->route('compte')->with('succes', 'Ton compte a bien été créé !');
     }
 
@@ -680,15 +730,14 @@ class PageController extends Controller
 
     /**
      * Affiche l'espace personnel (informations + historique des réservations).
+     * redirige un visiteur non connecté vers /connexion.
      */
-    public function compte(): View
+    public function compte(): View|RedirectResponse
     {
         $compteModel = $this->getCurrentCompte();
         if ($compteModel === null) {
-            $compteModel = $this->compteDAO->findDefaultCompte();
-        }
-        if ($compteModel === null) {
-            abort(404);
+            return redirect()->route('connexion')
+                ->with('erreur', 'Connecte-toi pour accéder à ton espace Mon compte.');
         }
 
         $reservationsModels = $this->reservationDAO->findByCompte($compteModel->id_compte);
@@ -752,6 +801,7 @@ class PageController extends Controller
             }
 
             $reservations[] = [
+                'idReservation' => $reservation->id_reservation,
                 'idRes' => $reservation->reference_reservation,
                 'titreFil' => $titreFilm,
                 'nomCin' => $nomCinema,
@@ -768,6 +818,82 @@ class PageController extends Controller
             'reservations' => $reservations,
             'connecte' => true,
         ]);
+    }
+
+    /**
+     * Affiche le billet d'une réservation en vérifiant qu'elle appartient bien au client connecté.
+     */
+    public function billet(string $id): View|RedirectResponse
+    {
+        $compteConnecte = $this->getCurrentCompte();
+        if ($compteConnecte === null) {
+            return redirect()->route('connexion')->with('erreur', 'Connecte-toi pour consulter ton billet.');
+        }
+
+        $reservation = $this->reservationDAO->findByIdWithDetails($id);
+        if ($reservation === null) {
+            abort(404);
+        }
+
+        // un client ne peut consulter que ses propres billets
+        if ($reservation->id_compte !== $compteConnecte->id_compte) {
+            abort(403, 'Accès refusé : ce billet appartient à un autre compte.');
+        }
+
+        $seance = $reservation->seance;
+        $titreFilm = 'Film';
+        $nomCinema = 'Cinéma';
+        $numeroSalle = 'Salle 1';
+        $dateSeanceTexte = '';
+        $heureSeance = '';
+        $langue = 'VF';
+
+        if ($seance !== null) {
+            $heureSeance = $seance->heure_seance;
+            if (! empty($seance->version)) {
+                $langue = $seance->version;
+            }
+            if ($seance->film !== null) {
+                $titreFilm = $seance->film->titre_film;
+            }
+            if ($seance->salle !== null) {
+                $numeroSalle = $seance->salle->numero_salle;
+                if ($seance->salle->cinema !== null) {
+                    $nomCinema = $seance->salle->cinema->nom_cinema;
+                }
+            }
+            if ($seance->date_seance !== null) {
+                $dateSeanceTexte = $this->formatDateFr($seance->date_seance);
+            }
+        }
+
+        $libelleOffre = 'Tarif standard';
+        $tarifUnitaire = 0.0;
+        if ($reservation->offre !== null) {
+            $libelleOffre = $reservation->offre->libelle_offre;
+            $tarifUnitaire = (float) $reservation->offre->tarif;
+        }
+
+        $montantTotal = $tarifUnitaire * (int) $reservation->nbr_places_reservation;
+
+        $billet = [
+            'idReservation' => $reservation->id_reservation,
+            'reference' => $reservation->reference_reservation,
+            'statut' => $reservation->statut,
+            'titreFil' => $titreFilm,
+            'nomCin' => $nomCinema,
+            'numeroSal' => $numeroSalle,
+            'dateSea' => $dateSeanceTexte,
+            'heureSea' => $heureSeance,
+            'langue' => $langue,
+            'places' => $reservation->nbr_places_reservation,
+            'libelleOff' => $libelleOffre,
+            'total' => number_format($montantTotal, 2, ',', ' '),
+            'titulaire' => trim($compteConnecte->pre_client.' '.$compteConnecte->nom_client),
+            'moyenPaiement' => $reservation->moyen_paiement,
+        ];
+
+        return view('billet', ['billet' => $billet]);
     }
 
     // ==================== ADMINISTRATION ====================

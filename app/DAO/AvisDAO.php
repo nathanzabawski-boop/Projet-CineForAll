@@ -20,6 +20,17 @@ class AvisDAO
             ->get();
     }
 
+    /**
+     * Vérifie si un client a déjà publié un avis sur un film donné (règle CFA-AVI-001).
+     */
+    public function clientADejaNote(string $idFilm, string $idCompte): bool
+    {
+        return AvisNote::query()
+            ->where('id_film', $idFilm)
+            ->where('id_compte', $idCompte)
+            ->exists();
+    }
+
     public function create(string $idFilm, string $idCompte, int $note, string $commentaire): AvisNote
     {
         return AvisNote::query()->create([

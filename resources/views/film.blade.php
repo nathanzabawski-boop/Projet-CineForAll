@@ -97,6 +97,9 @@
     @if (session('succes'))
       <p style="margin-bottom:16px;color:#157347;font-weight:600;">{{ session('succes') }}</p>
     @endif
+    @if (session('erreur'))
+      <p style="margin-bottom:16px;color:#c62828;font-weight:600;">{{ session('erreur') }}</p>
+    @endif
     <div class="avis-grille">
       <div class="avis-score"><strong>{{ $moyenneNote }}</strong><span>NOTE</span><small>{{ $nbAvis }} avis</small></div>
       <div class="avis-liste">
@@ -112,23 +115,29 @@
           <p class="gris">Aucun avis pour le moment. Sois le premier à donner ton avis !</p>
         @endforelse
 
-        <form action="{{ route('film.avis', $film['idFil']) }}" method="post" class="carte" style="margin-top:20px;padding:20px;">
-          @csrf
-          <h3 style="margin-bottom:12px;">Laisser un avis</h3>
-          <div class="champ" style="margin-bottom:12px;">
-            <label for="note_spectateur">Note (1 à 5)</label>
-            <select id="note_spectateur" name="note_spectateur" required>
-              @for ($n = 5; $n >= 1; $n--)
-                <option value="{{ $n }}">{{ $n }} / 5</option>
-              @endfor
-            </select>
+        @if (!empty($aDejaNote))
+          <div class="carte" style="margin-top:20px;padding:20px;">
+            <p class="gris">Tu as déjà publié un avis sur ce film (un seul avis autorisé par client et par film).</p>
           </div>
-          <div class="champ" style="margin-bottom:12px;">
-            <label for="avis_spectateur">Votre avis</label>
-            <textarea id="avis_spectateur" name="avis_spectateur" rows="3" placeholder="Partage ton ressenti sur le film…" required>{{ old('avis_spectateur') }}</textarea>
-          </div>
-          <button class="bouton bouton-plein" type="submit">Publier mon avis</button>
-        </form>
+        @else
+          <form action="{{ route('film.avis', $film['idFil']) }}" method="post" class="carte" style="margin-top:20px;padding:20px;">
+            @csrf
+            <h3 style="margin-bottom:12px;">Laisser un avis</h3>
+            <div class="champ" style="margin-bottom:12px;">
+              <label for="note_spectateur">Note (1 à 5)</label>
+              <select id="note_spectateur" name="note_spectateur" required>
+                @for ($n = 5; $n >= 1; $n--)
+                  <option value="{{ $n }}">{{ $n }} / 5</option>
+                @endfor
+              </select>
+            </div>
+            <div class="champ" style="margin-bottom:12px;">
+              <label for="avis_spectateur">Votre avis</label>
+              <textarea id="avis_spectateur" name="avis_spectateur" rows="3" placeholder="Partage ton ressenti sur le film…" required>{{ old('avis_spectateur') }}</textarea>
+            </div>
+            <button class="bouton bouton-plein" type="submit">Publier mon avis</button>
+          </form>
+        @endif
       </div>
     </div>
   </div>

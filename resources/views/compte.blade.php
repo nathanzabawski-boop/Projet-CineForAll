@@ -18,7 +18,10 @@
     @forelse ($reservations as $r)
       <div class="reservation-ligne">
         <div><strong>{{ $r['titreFil'] }}</strong><span>{{ $r['nomCin'] }} · {{ $r['dateSea'] }} à {{ $r['heureSea'] }} · {{ $r['places'] }} place(s) · {{ $r['idRes'] }}</span></div>
-        <span class="statut {{ $r['avenir'] ? 'statut-ok' : 'statut-brouillon' }}">{{ $r['statut'] ?? ($r['avenir'] ? 'À venir' : 'Passée') }}</span>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span class="statut {{ $r['avenir'] ? 'statut-ok' : 'statut-brouillon' }}">{{ $r['statut'] ?? ($r['avenir'] ? 'À venir' : 'Passée') }}</span>
+          <a class="bouton bouton-contour bouton-petit" href="{{ route('billet.show', $r['idReservation']) }}">Voir le billet</a>
+        </div>
       </div>
     @empty
       <p class="gris">Aucune réservation enregistrée pour le moment.</p>

@@ -6,18 +6,6 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Remplace l'ancien schéma incohérent par le schéma normalisé CineForAll.
-     *
-     * Corrections apportées par rapport à Donne.txt et aux anciennes migrations :
-     * - Suppression de la table doublon `films` (en anglais) et des tables de jointure 1-N redondantes.
-     * - Normalisation des noms de colonnes sans accents ni fautes d'orthographe
-     *   (`ouvert_ferme`, `accessibilite`, `duree`, `nationalite`, `actualites`).
-     * - Clés primaires `VARCHAR(36)` permettant de cohabiter avec les identifiants `Donne.txt`
-     *   (`cin-0001`, `flm-0001`...) et les identifiants CNC de `Cinema en france.txt` (`35`, `720551`...).
-     * - Typage numérique propre : `tarif` en `DECIMAL(6,2)`, `duree` en minutes (`unsignedSmallInteger`).
-     * - Contraintes de clés étrangères et index de recherche sur ville, code postal, titre et genre.
-     */
     public function up(): void
     {
         Schema::disableForeignKeyConstraints();

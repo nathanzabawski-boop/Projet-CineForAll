@@ -27,6 +27,16 @@ class ReservationDAO
     }
 
     /**
+     * Retourne une réservation avec tous les détails nécessaires à l'affichage du billet.
+     */
+    public function findByIdWithDetails(string $idReservation): ?Reservation
+    {
+        return Reservation::query()
+            ->with(['seance.film', 'seance.salle.cinema', 'offre', 'compte'])
+            ->find($idReservation);
+    }
+
+    /**
      * Enregistre une réservation en base et met à jour les places disponibles de la séance.
      */
     public function createReservation(

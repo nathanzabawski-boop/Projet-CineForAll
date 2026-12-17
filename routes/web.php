@@ -25,6 +25,7 @@ Route::get('/inscription', [PageController::class, 'inscription'])->name('inscri
 Route::post('/inscription', [PageController::class, 'traiterInscription'])->name('inscription.submit');
 Route::post('/deconnexion', [PageController::class, 'deconnexion'])->name('deconnexion');
 Route::get('/compte', [PageController::class, 'compte'])->name('compte');
+Route::get('/billets/{id}', [PageController::class, 'billet'])->name('billet.show');
 
 // ---------- Administration ----------
 Route::prefix('admin')->group(function (): void {
